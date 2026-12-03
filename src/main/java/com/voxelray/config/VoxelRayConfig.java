@@ -60,6 +60,7 @@ public final class VoxelRayConfig {
                 CLIENT.enableWaterReflections.set(false);
                 CLIENT.enableFancyWater.set(false);
                 CLIENT.enableFullWaterReflections.set(false);
+                CLIENT.enableEntityScreenSpaceReflect.set(false);
                 CLIENT.enableReflectionBlur.set(false);
                 CLIENT.enableReflectedLighting.set(false);
                 CLIENT.enableMetallicReflections.set(false);
@@ -75,7 +76,7 @@ public final class VoxelRayConfig {
                 CLIENT.downscaleFactor.set(3);
                 CLIENT.maxRaySteps.set(36);
                 CLIENT.earlyRayStop.set(true);
-                CLIENT.enableCloudShadows.set(true);
+                CLIENT.enableCloudShadows.set(false);
                 CLIENT.cloudShadowUpdateTicks.set(20);
                 CLIENT.enableShadowGradient.set(true);
                 CLIENT.shadowGradientChunks.set(3);
@@ -97,6 +98,7 @@ public final class VoxelRayConfig {
                 CLIENT.enableWaterReflections.set(false);
                 CLIENT.enableFancyWater.set(false);
                 CLIENT.enableFullWaterReflections.set(false);
+                CLIENT.enableEntityScreenSpaceReflect.set(false);
                 CLIENT.enableReflectionBlur.set(false);
                 CLIENT.enableReflectedLighting.set(false);
                 CLIENT.enableMetallicReflections.set(false);
@@ -112,7 +114,7 @@ public final class VoxelRayConfig {
                 CLIENT.downscaleFactor.set(3);
                 CLIENT.maxRaySteps.set(48);
                 CLIENT.earlyRayStop.set(true);
-                CLIENT.enableCloudShadows.set(true);
+                CLIENT.enableCloudShadows.set(false);
                 CLIENT.cloudShadowUpdateTicks.set(10);
                 CLIENT.enableShadowGradient.set(true);
                 CLIENT.shadowGradientChunks.set(4);
@@ -135,6 +137,7 @@ public final class VoxelRayConfig {
                 CLIENT.enableFancyWater.set(true);
                 CLIENT.enableReflectedLighting.set(true);
                 CLIENT.enableFullWaterReflections.set(false);
+                CLIENT.enableEntityScreenSpaceReflect.set(false);
                 CLIENT.enableReflectionBlur.set(false);
                 CLIENT.waterReflectChunks.set(3);
                 CLIENT.waterReflectResolution.set(200);
@@ -152,7 +155,7 @@ public final class VoxelRayConfig {
                 CLIENT.downscaleFactor.set(1);
                 CLIENT.maxRaySteps.set(64);
                 CLIENT.earlyRayStop.set(true);
-                CLIENT.enableCloudShadows.set(true);
+                CLIENT.enableCloudShadows.set(false);
                 CLIENT.cloudShadowUpdateTicks.set(5);
                 CLIENT.enableShadowGradient.set(true);
                 CLIENT.shadowGradientChunks.set(6);
@@ -175,6 +178,7 @@ public final class VoxelRayConfig {
                 CLIENT.enableFancyWater.set(true);
                 CLIENT.enableReflectedLighting.set(true);
                 CLIENT.enableFullWaterReflections.set(false);
+                CLIENT.enableEntityScreenSpaceReflect.set(true);
                 CLIENT.enableReflectionBlur.set(true);
                 CLIENT.waterReflectChunks.set(4);
                 CLIENT.waterReflectResolution.set(320);
@@ -383,6 +387,7 @@ public final class VoxelRayConfig {
         public final ModConfigSpec.BooleanValue enableWaterReflections;
         public final ModConfigSpec.BooleanValue enableFancyWater;
         public final ModConfigSpec.BooleanValue enableFullWaterReflections;
+        public final ModConfigSpec.BooleanValue enableEntityScreenSpaceReflect;
         public final ModConfigSpec.BooleanValue enableReflectionBlur;
         public final ModConfigSpec.BooleanValue enableReflectedLighting;
         public final ModConfigSpec.IntValue waterReflectChunks;
@@ -434,8 +439,8 @@ public final class VoxelRayConfig {
                     .comment("If false (default), uses true parallel Minecraft sun position everywhere; if true, anchors sun per 512x512 area.")
                     .define("perAreaSun", false);
             enableCloudShadows = builder
-                    .comment("Low-FPS blocky cloud shadow projection: treats clouds as shadow-casting blocks updated every N ticks.")
-                    .define("enableCloudShadows", true);
+                    .comment("Low-FPS blocky cloud shadow projection: treats clouds as shadow-casting blocks updated every N ticks (OFF by default).")
+                    .define("enableCloudShadows", false);
             cloudShadowUpdateTicks = builder
                     .comment("Ticks between cloud shadow grid updates (5 = 4 FPS, 10 = 2 FPS, 20 = 1 FPS, 40 = 0.5 FPS).")
                     .defineInRange("cloudShadowUpdateTicks", 10, 2, 60);
@@ -518,8 +523,11 @@ public final class VoxelRayConfig {
                     .comment("Adds full-res animated water ripples, sunlit glints, and richer water tinting on still water.")
                     .define("enableFancyWater", true);
             enableFullWaterReflections = builder
-                    .comment("[EXPERIMENTAL] Reflects non-block foliage (grass, vines, flowers) and entities in a 1-chunk zone in front of the water surface.")
+                    .comment("[EXPERIMENTAL] Reflects non-block foliage (grass, vines, flowers) in a 1-chunk zone in front of the water surface.")
                     .define("enableFullWaterReflections", false);
+            enableEntityScreenSpaceReflect = builder
+                    .comment("Screen-space entity reflections: samples screen color only in the exact areas where nearby entities reflect.")
+                    .define("enableEntityScreenSpaceReflect", false);
             enableReflectionBlur = builder
                     .comment("[EXPERIMENTAL] Softly blurs water reflections for a silky diffused look.")
                     .define("enableReflectionBlur", false);

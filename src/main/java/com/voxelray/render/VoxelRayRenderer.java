@@ -188,7 +188,13 @@ public final class VoxelRayRenderer {
         if (VoxelRayConfig.CLIENT.enableSubBlockVoxels.get()) {
             SUB_VOXEL_BUILDER.update(level, mc.player.getBlockX(), mc.player.getBlockY(), mc.player.getBlockZ());
         }
-        CLOUD_SHADOW_BUILDER.update(level, mc.player.getBlockX(), mc.player.getBlockZ());
+        float tickSunAngle = level.getSunAngle(1.0f);
+        float tSunX = -Mth.sin(tickSunAngle);
+        float tSunY = Mth.cos(tickSunAngle);
+        if (tSunY < 0.0f) { tSunX = -tSunX; tSunY = -tSunY; }
+        float tSunLen = Math.max(1e-4f, (float) Math.hypot(tSunX, tSunY));
+        CLOUD_SHADOW_BUILDER.update(level, mc.player.getBlockX(), mc.player.getBlockY(), mc.player.getBlockZ(),
+                tSunX / tSunLen, tSunY / tSunLen, 0.0f);
         ASYNC_SCANNER.scheduleTickScans(level,
                 mc.player.getBlockX(), mc.player.getBlockY(), mc.player.getBlockZ(),
                 mc.player.chunkPosition().x, mc.player.chunkPosition().z,
@@ -654,6 +660,8 @@ public final class VoxelRayRenderer {
         int prevTex5 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL13.glActiveTexture(GL13.GL_TEXTURE6);
         int prevTex6 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GL13.glActiveTexture(GL13.GL_TEXTURE7);
+        int prevTex7 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         int[] prevViewport = new int[4];
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, prevViewport);
         boolean prevDepthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
@@ -1022,9 +1030,19 @@ public final class VoxelRayRenderer {
             GL20.glUniform1i(GL20.glGetUniformLocation(wrProg, "u_DynLightCount"), dynLightCount);
 
             boolean fullRefl = VoxelRayConfig.CLIENT.enableFullWaterReflections.get();
+            boolean entitySsr = VoxelRayConfig.CLIENT.enableEntityScreenSpaceReflect.get();
             GL20.glUniform1i(GL20.glGetUniformLocation(wrProg, "u_EnableFullWaterReflect"), fullRefl ? 1 : 0);
+            GL20.glUniform1i(GL20.glGetUniformLocation(wrProg, "u_EnableEntitySSR"), entitySsr ? 1 : 0);
+            try (MemoryStack stack = MemoryStack.stackPush()) {
+                FloatBuffer pBuf = stack.mallocFloat(16);
+                projView.get(pBuf);
+                GL20.glUniformMatrix4fv(GL20.glGetUniformLocation(wrProg, "u_ProjView"), false, pBuf);
+            }
+            GL13.glActiveTexture(GL13.GL_TEXTURE7);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, SHADERS.getSceneCopyTex());
+            GL20.glUniform1i(GL20.glGetUniformLocation(wrProg, "u_SceneColor"), 7);
             int reflEntCount = 0;
-            if (fullRefl) {
+            if (entitySsr) {
                 float[] eMin = new float[16 * 3];
                 float[] eMax = new float[16 * 3];
                 float[] eCol = new float[16 * 3];
@@ -1245,6 +1263,8 @@ public final class VoxelRayRenderer {
         }
 
         // Restore full GL & GlStateManager state cleanly (prevents conflicts with The Broken Script PostChain/EffectInstance shaders)
+        GL13.glActiveTexture(GL13.GL_TEXTURE7);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex7);
         GL13.glActiveTexture(GL13.GL_TEXTURE6);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex6);
         GL13.glActiveTexture(GL13.GL_TEXTURE5);

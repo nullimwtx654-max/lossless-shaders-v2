@@ -26,7 +26,7 @@ import java.util.Optional;
  */
 public final class CloudShadowGridBuilder {
     public static final int GRID_SIZE = 64;
-    public static final int CELL_SIZE = 4; // 4 blocks per cell -> 256x256 blocks total
+    public static final int CELL_SIZE = 8; // 8 blocks per cell -> 512x512 blocks coverage
     private static final float CLOUD_BLOCK_SIZE = 12.0f; // Vanilla cloud texel size in blocks
     private static final float CLOUD_SPEED_BLOCKS_PER_TICK = 0.03f;
     private static final ResourceLocation CLOUDS_TEX = ResourceLocation.withDefaultNamespace("textures/environment/clouds.png");
@@ -95,7 +95,7 @@ public final class CloudShadowGridBuilder {
         return (h & 0xFF) > 155;
     }
 
-    public void update(ClientLevel level, int playerBlockX, int playerBlockZ) {
+    public void update(ClientLevel level, int playerBlockX, int playerBlockY, int playerBlockZ, float sunDirX, float sunDirY, float sunDirZ) {
         if (!VoxelRayConfig.CLIENT.enableCloudShadows.get()) {
             ready = false;
             return;
@@ -109,8 +109,12 @@ public final class CloudShadowGridBuilder {
         ensureCloudMaskLoaded();
 
         int halfSpan = (GRID_SIZE * CELL_SIZE) / 2;
-        int targetMinX = Math.floorDiv(playerBlockX - halfSpan, CELL_SIZE) * CELL_SIZE;
-        int targetMinZ = Math.floorDiv(playerBlockZ - halfSpan, CELL_SIZE) * CELL_SIZE;
+        float effSunY = Math.max(sunDirY, 0.22f);
+        float tProj = Math.max(0.0f, (cloudH - (float) playerBlockY) / effSunY);
+        int focusX = playerBlockX + Math.round(sunDirX * tProj);
+        int focusZ = playerBlockZ + Math.round(sunDirZ * tProj);
+        int targetMinX = Math.floorDiv(focusX - halfSpan, CELL_SIZE) * CELL_SIZE;
+        int targetMinZ = Math.floorDiv(focusZ - halfSpan, CELL_SIZE) * CELL_SIZE;
 
         boolean movedFar = (minX == Integer.MIN_VALUE)
                 || Math.abs(targetMinX - minX) >= 16

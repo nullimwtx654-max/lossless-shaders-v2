@@ -700,11 +700,22 @@ public final class VoxelRayConfigScreen extends Screen {
                             (btn, val) -> {
                                 VoxelRayConfig.CLIENT.enableFullWaterReflections.set(val);
                                 markCustomGraphics();
-                                lastTappedDesc = "[Experimental] Reflects grass, vines, flowers, and entities within 1 chunk in front of water.";
+                                lastTappedDesc = "[Experimental] Reflects grass, vines, and flowers within 1 chunk in front of water.";
                             }),
-                    "[Experimental] Reflects non-block foliage (grass, vines) and entities in a 1-chunk zone in front of water.");
-            addDescribed(CycleButton.onOffBuilder(VoxelRayConfig.CLIENT.enableReflectionBlur.get())
+                    "[Experimental] Reflects non-block foliage (grass, vines, flowers) in a 1-chunk zone in front of water.");
+            addDescribed(CycleButton.onOffBuilder(VoxelRayConfig.CLIENT.enableEntityScreenSpaceReflect.get())
                     .create(rightX, y, colW, btnH,
+                            Component.literal("Entity SSR"),
+                            (btn, val) -> {
+                                VoxelRayConfig.CLIENT.enableEntityScreenSpaceReflect.set(val);
+                                markCustomGraphics();
+                                lastTappedDesc = "Screen-space entity reflections only in the exact areas where entities are located.";
+                            }),
+                    "Screen-space reflections of nearby entities, sampled strictly at entity locations.");
+            y += step;
+
+            addDescribed(CycleButton.onOffBuilder(VoxelRayConfig.CLIENT.enableReflectionBlur.get())
+                    .create(leftX, y, colW, btnH,
                             Component.literal("Refl Blur"),
                             (btn, val) -> {
                                 VoxelRayConfig.CLIENT.enableReflectionBlur.set(val);
@@ -712,6 +723,15 @@ public final class VoxelRayConfigScreen extends Screen {
                                 lastTappedDesc = "[Experimental] Softly blurs water reflections for a silky diffused look.";
                             }),
                     "[Experimental] Adds a smooth 5-tap blur to water reflections.");
+            addDescribed(CycleButton.onOffBuilder(VoxelRayConfig.CLIENT.enableSmallShadowSoften.get())
+                    .create(rightX, y, colW, btnH,
+                            Component.literal("Small Shadows"),
+                            (btn, val) -> {
+                                VoxelRayConfig.CLIENT.enableSmallShadowSoften.set(val);
+                                markCustomGraphics();
+                                lastTappedDesc = "Tiny 1-14 ray shadows render softer for cleaner visuals.";
+                            }),
+                    "Softens very small 1-14 ray shadows so thin clutter doesn't look noisy.");
             y += step;
 
             addDescribed(CycleButton.onOffBuilder(VoxelRayConfig.CLIENT.enableWarmupScreen.get())
