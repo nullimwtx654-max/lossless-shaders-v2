@@ -59,8 +59,6 @@ public final class VoxelRayConfig {
                 CLIENT.enableColoredLight.set(false);
                 CLIENT.enableWaterReflections.set(false);
                 CLIENT.enableFancyWater.set(false);
-                CLIENT.enableFullWaterReflections.set(false);
-                CLIENT.enableEntityScreenSpaceReflect.set(false);
                 CLIENT.enableReflectionBlur.set(false);
                 CLIENT.enableReflectedLighting.set(false);
                 CLIENT.enableMetallicReflections.set(false);
@@ -80,7 +78,7 @@ public final class VoxelRayConfig {
                 CLIENT.cloudShadowUpdateTicks.set(20);
                 CLIENT.enableShadowGradient.set(true);
                 CLIENT.shadowGradientChunks.set(3);
-                CLIENT.shadowGradientNearPixels.set(7);
+                CLIENT.shadowGradientNearPixels.set(4);
                 CLIENT.shadowGradientFarPixels.set(1);
                 CLIENT.enableSmallShadowSoften.set(true);
                 CLIENT.enableLightPriority.set(true);
@@ -97,8 +95,6 @@ public final class VoxelRayConfig {
                 CLIENT.enableColoredLight.set(false);
                 CLIENT.enableWaterReflections.set(false);
                 CLIENT.enableFancyWater.set(false);
-                CLIENT.enableFullWaterReflections.set(false);
-                CLIENT.enableEntityScreenSpaceReflect.set(false);
                 CLIENT.enableReflectionBlur.set(false);
                 CLIENT.enableReflectedLighting.set(false);
                 CLIENT.enableMetallicReflections.set(false);
@@ -118,7 +114,7 @@ public final class VoxelRayConfig {
                 CLIENT.cloudShadowUpdateTicks.set(10);
                 CLIENT.enableShadowGradient.set(true);
                 CLIENT.shadowGradientChunks.set(4);
-                CLIENT.shadowGradientNearPixels.set(7);
+                CLIENT.shadowGradientNearPixels.set(4);
                 CLIENT.shadowGradientFarPixels.set(1);
                 CLIENT.enableSmallShadowSoften.set(true);
                 CLIENT.enableLightPriority.set(true);
@@ -136,8 +132,6 @@ public final class VoxelRayConfig {
                 CLIENT.enableWaterReflections.set(true);
                 CLIENT.enableFancyWater.set(true);
                 CLIENT.enableReflectedLighting.set(true);
-                CLIENT.enableFullWaterReflections.set(false);
-                CLIENT.enableEntityScreenSpaceReflect.set(false);
                 CLIENT.enableReflectionBlur.set(false);
                 CLIENT.waterReflectChunks.set(3);
                 CLIENT.waterReflectResolution.set(200);
@@ -159,7 +153,7 @@ public final class VoxelRayConfig {
                 CLIENT.cloudShadowUpdateTicks.set(5);
                 CLIENT.enableShadowGradient.set(true);
                 CLIENT.shadowGradientChunks.set(6);
-                CLIENT.shadowGradientNearPixels.set(7);
+                CLIENT.shadowGradientNearPixels.set(4);
                 CLIENT.shadowGradientFarPixels.set(1);
                 CLIENT.enableSmallShadowSoften.set(true);
                 CLIENT.enableLightPriority.set(true);
@@ -177,8 +171,6 @@ public final class VoxelRayConfig {
                 CLIENT.enableWaterReflections.set(true);
                 CLIENT.enableFancyWater.set(true);
                 CLIENT.enableReflectedLighting.set(true);
-                CLIENT.enableFullWaterReflections.set(false);
-                CLIENT.enableEntityScreenSpaceReflect.set(true);
                 CLIENT.enableReflectionBlur.set(true);
                 CLIENT.waterReflectChunks.set(4);
                 CLIENT.waterReflectResolution.set(320);
@@ -209,7 +201,7 @@ public final class VoxelRayConfig {
                 CLIENT.feelPreset.set("original");
                 CLIENT.shadowStrength.set(0.44);
                 CLIENT.shadowSaturation.set(1.38);
-                CLIENT.dynamicTintIntensity.set(1.0);
+                CLIENT.dynamicTintIntensity.set(0.5);
                 CLIENT.ambientBrightness.set(1.00);
                 CLIENT.sunlitBrightness.set(1.08);
                 CLIENT.exposure.set(1.05);
@@ -386,8 +378,6 @@ public final class VoxelRayConfig {
         public final ModConfigSpec.BooleanValue enableWarmupScreen;
         public final ModConfigSpec.BooleanValue enableWaterReflections;
         public final ModConfigSpec.BooleanValue enableFancyWater;
-        public final ModConfigSpec.BooleanValue enableFullWaterReflections;
-        public final ModConfigSpec.BooleanValue enableEntityScreenSpaceReflect;
         public final ModConfigSpec.BooleanValue enableReflectionBlur;
         public final ModConfigSpec.BooleanValue enableReflectedLighting;
         public final ModConfigSpec.IntValue waterReflectChunks;
@@ -522,12 +512,6 @@ public final class VoxelRayConfig {
             enableFancyWater = builder
                     .comment("Adds full-res animated water ripples, sunlit glints, and richer water tinting on still water.")
                     .define("enableFancyWater", true);
-            enableFullWaterReflections = builder
-                    .comment("[EXPERIMENTAL] Reflects non-block foliage (grass, vines, flowers) in a 1-chunk zone in front of the water surface.")
-                    .define("enableFullWaterReflections", false);
-            enableEntityScreenSpaceReflect = builder
-                    .comment("Screen-space entity reflections: samples screen color only in the exact areas where nearby entities reflect.")
-                    .define("enableEntityScreenSpaceReflect", false);
             enableReflectionBlur = builder
                     .comment("[EXPERIMENTAL] Softly blurs water reflections for a silky diffused look.")
                     .define("enableReflectionBlur", false);
@@ -556,8 +540,8 @@ public final class VoxelRayConfig {
                     .comment("Legacy static gradient width (superseded by distance-tied near/far pixels).")
                     .defineInRange("shadowGradientPixels", 8, 4, 34);
             shadowGradientNearPixels = builder
-                    .comment("Shadow gradient pixel radius when close to the surface (default 7 px; tunable for higher resolutions).")
-                    .defineInRange("shadowGradientNearPixels", 7, 4, 48);
+                    .comment("Shadow gradient pixel radius when close to the surface (default 4 px; tunable for higher resolutions).")
+                    .defineInRange("shadowGradientNearPixels", 4, 2, 48);
             shadowGradientFarPixels = builder
                     .comment("Shadow gradient pixel radius at/beyond 5 chunks (default 1 px).")
                     .defineInRange("shadowGradientFarPixels", 1, 1, 16);
@@ -578,7 +562,7 @@ public final class VoxelRayConfig {
                     .defineInRange("shadowSaturation", 1.38, 0.60, 1.80);
             dynamicTintIntensity = builder
                     .comment("Intensity of dynamic biome + weather + time-of-day atmospheric tinting (0.0 to 1.5).")
-                    .defineInRange("dynamicTintIntensity", 1.0, 0.0, 1.5);
+                    .defineInRange("dynamicTintIntensity", 0.5, 0.0, 1.5);
             cloudTintStrength = builder
                     .comment("Strength of real-life time/weather/biome upper-side & underside cloud tinting (0.0 to 1.4).")
                     .defineInRange("cloudTintStrength", 0.90, 0.0, 1.4);

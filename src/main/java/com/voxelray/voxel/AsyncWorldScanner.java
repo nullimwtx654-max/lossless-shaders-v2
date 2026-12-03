@@ -194,17 +194,20 @@ public final class AsyncWorldScanner {
                 wmRgba = packRgba(Math.max(80, (col >> 16) & 0xFF), Math.max(80, (col >> 8) & 0xFF), Math.max(80, col & 0xFF), 192);
             }
         } else if (state.is(BlockTags.LEAVES)) {
-            int tileId = BlockTileAtlas.getOrQueueTileId(state);
-            int tintMode = BlockTileAtlas.getTintMode(state);
-            wmRgba = packRgba(tileId, tintMode, 255, 255);
-        } else if (VoxelTreeBuilder.isFoliage(state)) {
-            int tileId = BlockTileAtlas.getOrQueueTileId(state);
-            int tintMode = BlockTileAtlas.getTintMode(state);
-            wmRgba = packRgba(tileId, tintMode, 255, 90);
+            if (path.contains("cherry")) wmRgba = packRgba(235, 165, 195, 255);
+            else if (path.contains("spruce")) wmRgba = packRgba(42, 78, 48, 255);
+            else if (path.contains("birch")) wmRgba = packRgba(92, 138, 62, 255);
+            else wmRgba = packRgba(56, 118, 44, 255);
         } else if (state.canOcclude()) {
-            int tileId = BlockTileAtlas.getOrQueueTileId(state);
-            int tintMode = BlockTileAtlas.getTintMode(state);
-            wmRgba = packRgba(tileId, tintMode, 255, 255);
+            if (b == Blocks.GRASS_BLOCK) wmRgba = packRgba(88, 146, 62, 255);
+            else if (b == Blocks.SAND || b == Blocks.SANDSTONE) wmRgba = packRgba(218, 204, 152, 255);
+            else if (b == Blocks.SNOW_BLOCK || b == Blocks.POWDER_SNOW) wmRgba = packRgba(236, 242, 248, 255);
+            else if (state.is(BlockTags.LOGS)) wmRgba = packRgba(108, 78, 48, 255);
+            else if (state.is(BlockTags.PLANKS)) wmRgba = packRgba(166, 128, 76, 255);
+            else {
+                int col = state.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).col;
+                wmRgba = packRgba(Math.max(28, (col >> 16) & 0xFF), Math.max(28, (col >> 8) & 0xFF), Math.max(28, col & 0xFF), 255);
+            }
         }
 
         // 2. Colored Glass encoding

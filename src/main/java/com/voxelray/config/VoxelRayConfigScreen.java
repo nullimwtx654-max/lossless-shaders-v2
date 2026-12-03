@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Simplified 4-tab dark-glass settings menu for Lossless Shaders v1.7:
+ * Simplified 4-tab dark-glass settings menu for Lossless Shaders v2:
  * General | Visuals | Look | Advanced
  * Supports renamed Graphics Presets (Minimal, Performance, Balanced, Ultra, Custom)
  * and Feel Presets (Original, Realistic, Horror, Vibrant, Cinematic, Dreamy, Custom + Advanced Feel).
@@ -34,7 +34,7 @@ public final class VoxelRayConfigScreen extends Screen {
     private String lastTappedDesc = null;
 
     public VoxelRayConfigScreen(Screen parent) {
-        super(Component.literal("Lossless Shaders v1.7"));
+        super(Component.literal("Lossless Shaders v2"));
         this.parent = parent;
     }
 
@@ -609,7 +609,7 @@ public final class VoxelRayConfigScreen extends Screen {
                                     markCustomGraphics();
                                     lastTappedDesc = "Close-up shadow gradient width set to " + val + " px (exponential curve).";
                                 }),
-                        "Max shadow gradient pixel radius up close (default 7 px; increase for higher resolutions).");
+                        "Max shadow gradient pixel radius up close (default 4 px; increase for higher resolutions).");
 
                 List<Integer> farPxVals = List.of(1, 2, 3, 4, 6);
                 addDescribed(CycleButton.<Integer>builder(val -> Component.literal(val + " px"))
@@ -694,26 +694,6 @@ public final class VoxelRayConfigScreen extends Screen {
                     "[Experimental] Traces sun rays against nearby mobs' posed 3D models.");
             y += step;
 
-            addDescribed(CycleButton.onOffBuilder(VoxelRayConfig.CLIENT.enableFullWaterReflections.get())
-                    .create(leftX, y, colW, btnH,
-                            Component.literal("Full Reflect"),
-                            (btn, val) -> {
-                                VoxelRayConfig.CLIENT.enableFullWaterReflections.set(val);
-                                markCustomGraphics();
-                                lastTappedDesc = "[Experimental] Reflects grass, vines, and flowers within 1 chunk in front of water.";
-                            }),
-                    "[Experimental] Reflects non-block foliage (grass, vines, flowers) in a 1-chunk zone in front of water.");
-            addDescribed(CycleButton.onOffBuilder(VoxelRayConfig.CLIENT.enableEntityScreenSpaceReflect.get())
-                    .create(rightX, y, colW, btnH,
-                            Component.literal("Entity SSR"),
-                            (btn, val) -> {
-                                VoxelRayConfig.CLIENT.enableEntityScreenSpaceReflect.set(val);
-                                markCustomGraphics();
-                                lastTappedDesc = "Screen-space entity reflections only in the exact areas where entities are located.";
-                            }),
-                    "Screen-space reflections of nearby entities, sampled strictly at entity locations.");
-            y += step;
-
             addDescribed(CycleButton.onOffBuilder(VoxelRayConfig.CLIENT.enableReflectionBlur.get())
                     .create(leftX, y, colW, btnH,
                             Component.literal("Refl Blur"),
@@ -789,7 +769,7 @@ public final class VoxelRayConfigScreen extends Screen {
 
         super.render(graphics, mouseX, mouseY, partialTick);
 
-        graphics.drawCenteredString(this.font, "\u00A7b\u00A7lLossless Shaders \u00A77v1.7", centerX, 12, 0xFFFFFF);
+        graphics.drawCenteredString(this.font, "\u00A7b\u00A7lLossless Shaders \u00A77v2", centerX, 12, 0xFFFFFF);
 
         String activeDesc = null;
         for (Map.Entry<AbstractWidget, String> entry : descriptions.entrySet()) {

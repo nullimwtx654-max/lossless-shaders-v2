@@ -1023,7 +1023,6 @@ public final class VoxelRayShaderProgram {
             uniform ivec3 u_WaterMin;
             uniform int u_WaterGridSize;
             uniform int u_WaterMaxSolidY;
-            uniform sampler2D u_BlockTileAtlas;
             uniform mat4 u_InvProjView;
             uniform vec3 u_CameraPos;
             uniform vec3 u_SunDir;
@@ -1039,27 +1038,8 @@ public final class VoxelRayShaderProgram {
             uniform float u_TimeSec;
             uniform vec3 u_DynamicLitTint;
             uniform vec3 u_DynamicShadowTint;
-            uniform int u_FrameParity;
-            uniform float u_CloudHeight;
-            uniform sampler2D u_CloudShadowGrid;
-            uniform vec2 u_CloudGridMinXZ;
-            uniform float u_CloudCellSize;
-            uniform vec3 u_CloudTopTint;
-            uniform vec3 u_CloudBottomTint;
-            uniform float u_CloudTintStrength;
-            uniform sampler2D u_RayGlassGrid;
-            uniform int u_HasRayGlassGrid;
-            uniform ivec3 u_RayGlassMin;
             uniform highp sampler2D u_DynLightListTex;
             uniform int u_DynLightCount;
-            uniform int u_EnableFullWaterReflect;
-            uniform int u_EnableEntitySSR;
-            uniform mat4 u_ProjView;
-            uniform sampler2D u_SceneColor;
-            uniform int u_ReflEntityCount;
-            uniform vec3 u_ReflEntityMin[16];
-            uniform vec3 u_ReflEntityMax[16];
-            uniform vec3 u_ReflEntityCol[16];
 
             uint fetchU32(int idx32) {
                 vec4 t = texelFetch(u_VoxelTree, ivec2(idx32 & 2047, idx32 >> 11), 0);
@@ -1095,7 +1075,7 @@ public final class VoxelRayShaderProgram {
                 return low + popcount32(mask.y & m);
             }
 
-            bool testVoxelTreeWord(ivec3 worldBlock, int wordOffset) {
+            bool isVoxelOccupied(ivec3 worldBlock) {
                 ivec3 rel = worldBlock - u_GridMinBlock;
                 ivec3 sec = rel >> 4;
                 if (sec.x < 0 || sec.x >= u_GridDiameter ||
@@ -1104,7 +1084,7 @@ public final class VoxelRayShaderProgram {
                     return false;
                 }
                 int dirIdx = (sec.y * u_GridDiameter + sec.z) * u_GridDiameter + sec.x;
-                uint leafBase = fetchU32((dirIdx << 1) + wordOffset);
+                uint leafBase = fetchU32(dirIdx << 1);
                 if (leafBase == 0xFFFFFFFFu) return false;
                 ivec3 local = rel & 15;
                 ivec3 c = local >> 2;
@@ -1116,14 +1096,6 @@ public final class VoxelRayShaderProgram {
                 ivec3 l = local & 3;
                 int lBit = (l.y << 4) | (l.z << 2) | l.x;
                 return testBit64(leaf, lBit);
-            }
-
-            bool isVoxelOccupied(ivec3 worldBlock) {
-                return testVoxelTreeWord(worldBlock, 0);
-            }
-
-            bool isFoliageVoxel(ivec3 worldBlock) {
-                return testVoxelTreeWord(worldBlock, 1);
             }
 
             vec4 fetchWaterGrid(ivec3 worldBlock) {
@@ -1154,80 +1126,6 @@ public final class VoxelRayShaderProgram {
                 return ((lo + hi * 256.0) / 65535.0) * maxV;
             }
 
-            vec4 fetchWaterRayGlass(ivec3 worldBlock) {
-                if (u_HasRayGlassGrid == 0) return vec4(0.0);
-                ivec3 rel = worldBlock - u_RayGlassMin;
-                if (rel.x < 0 || rel.x >= 64 || rel.y < 0 || rel.y >= 32 || rel.z < 0 || rel.z >= 64) {
-                    return vec4(0.0);
-                }
-                int idx = (rel.y * 64 + rel.z) * 64 + rel.x;
-                return texelFetch(u_RayGlassGrid, ivec2(idx & 2047, idx >> 11), 0);
-            }
-
-            // Sample real 16x16 Minecraft block texture from BlockTileAtlas (R = tileId, G = tintMode)
-            vec3 sampleBlockTileTex(vec4 bInfo, vec3 p, int axis) {
-                if (bInfo.a > 0.68 && bInfo.a < 0.85) {
-                    return bInfo.rgb; // Metallic block stores direct RGB
-                }
-                int tileId = int(floor(bInfo.r * 255.0 + 0.5));
-                if (tileId <= 0 || tileId >= 255) {
-                    return mix(u_SkyFogColor, vec3(0.32, 0.40, 0.34), 0.55);
-                }
-                int tintMode = int(floor(bInfo.g * 255.0 + 0.5));
-                vec2 uv2 = (axis == 1) ? fract(p.xz) : ((axis == 0) ? fract(p.zy) : fract(p.xy));
-                if (axis != 1) uv2.y = 1.0 - uv2.y;
-                vec2 px = clamp(floor(uv2 * 16.0), vec2(0.0), vec2(15.0));
-                int tx = (tileId & 15) * 16 + int(px.x);
-                int ty = (tileId >> 4) * 16 + int(px.y);
-                vec3 tex = texelFetch(u_BlockTileAtlas, ivec2(tx, ty), 0).rgb;
-                if (tintMode == 1) tex *= vec3(0.56, 0.82, 0.38);
-                else if (tintMode == 2) tex *= vec3(0.45, 0.76, 0.34);
-                else if (tintMode == 3) tex *= vec3(0.38, 0.60, 0.40);
-                else if (tintMode == 4) tex *= vec3(0.52, 0.74, 0.36);
-                else if (tintMode == 5) tex *= vec3(0.95, 0.72, 0.82);
-                return tex;
-            }
-
-            float intersectRayAABBDist(vec3 ro, vec3 rd, vec3 bmin, vec3 bmax, float maxT) {
-                vec3 inv = 1.0 / mix(rd, vec3(1e-5), lessThan(abs(rd), vec3(1e-5)));
-                vec3 t0 = (bmin - ro) * inv;
-                vec3 t1 = (bmax - ro) * inv;
-                vec3 tmin = min(t0, t1);
-                vec3 tmax = max(t0, t1);
-                float tNear = max(max(tmin.x, tmin.y), tmin.z);
-                float tFar = min(min(tmax.x, tmax.y), tmax.z);
-                if (tFar >= max(tNear, 0.02) && tNear < maxT) {
-                    return max(tNear, 0.02);
-                }
-                return -1.0;
-            }
-
-            // Crossed-quad grass/flower silhouette test inside a voxel cell (prevents solid-cube grass in reflections)
-            bool hitCrossedFoliage(vec3 ro, vec3 rd, ivec3 cell, float maxT) {
-                vec3 bmin = vec3(cell) + vec3(0.10, 0.0, 0.10);
-                vec3 bmax = vec3(cell) + vec3(0.90, 0.78, 0.90);
-                float tHit = intersectRayAABBDist(ro, rd, bmin, bmax, maxT);
-                if (tHit < 0.0) return false;
-                vec3 p = fract(ro + rd * (tHit + 0.08));
-                float d1 = abs(p.x - p.z);
-                float d2 = abs(p.x + p.z - 1.0);
-                return (min(d1, d2) < 0.22);
-            }
-
-            // Procedural 16x16 Minecraft-style block texture reconstruction (prevents flat/blocky reflections)
-            float mcBlockTexDetail(vec3 p, int axis, vec3 baseCol, float dist) {
-                vec2 uv2 = (axis == 1) ? fract(p.xz) : ((axis == 0) ? fract(p.zy) : fract(p.xy));
-                vec2 px = floor(uv2 * 16.0);
-                float h1 = fract(sin(dot(px, vec2(12.9898, 78.233))) * 43758.5453);
-                float h2 = fract(sin(dot(floor(px * 0.5), vec2(39.346, 11.135))) * 24634.6345);
-                float edgeBorder = (px.x < 1.0 || px.x > 14.0 || px.y < 1.0 || px.y > 14.0) ? -0.05 : 0.0;
-                float isGreen = step(baseCol.r + 0.04, baseCol.g) * step(baseCol.b + 0.04, baseCol.g);
-                float plankBand = (axis != 1 && mod(px.y, 4.0) < 0.5) ? -0.06 : 0.0;
-                float pattern = mix((h1 - 0.5) * 0.16 + (h2 - 0.5) * 0.10 + edgeBorder + plankBand,
-                                    (h1 - 0.5) * 0.24 + (h2 - 0.5) * 0.12, isGreen);
-                return mix(1.0, clamp(1.0 + pattern, 0.76, 1.24), smoothstep(42.0, 4.0, dist));
-            }
-
             vec3 evalReflDynLights(vec3 worldPos) {
                 vec3 acc = vec3(0.0);
                 int cnt = min(u_DynLightCount, 5);
@@ -1245,11 +1143,19 @@ public final class VoxelRayShaderProgram {
                     float lRad = wUnpackU16(t1.b, t1.a, 32.0);
                     float d = length((lRel + u_CameraPos) - worldPos);
                     if (d < lRad) {
-                        float att = clamp(1.0 - d / lRad, 0.0, 1.0);
-                        acc += lCol * (att * att * 1.45);
+                        float att = 1.0 - d / max(lRad, 0.5);
+                        acc += lCol * (att * att * 1.15);
                     }
                 }
                 return acc;
+            }
+
+            // Clean, Mali-safe block-local subtle texel variation (uses fract(p) so large world coords NEVER cause weird static!)
+            float blockTexelShade(vec3 p, float dist) {
+                vec3 q = floor(fract(p) * 4.0);
+                float h = fract(dot(q, vec3(0.3183099, 0.3678794, 0.2718281)));
+                float grain = 0.94 + h * 0.12;
+                return mix(1.0, grain, smoothstep(22.0, 3.0, dist));
             }
 
             void main() {
@@ -1274,7 +1180,7 @@ public final class VoxelRayShaderProgram {
                     return;
                 }
 
-                // Strict still-water detection: stops at solid/foliage blocks so shoreline grass/riverbanks NEVER reflect!
+                // Clean still-water detection (upward-only fallback so dirt banks above water never reflect)
                 ivec3 blkA = ivec3(floor(worldPos + viewDir * 0.06));
                 ivec3 blkB = ivec3(floor(worldPos - viewDir * 0.14));
                 ivec3 waterBlk = blkA;
@@ -1284,15 +1190,12 @@ public final class VoxelRayShaderProgram {
                     waterBlk = blkB;
                 }
                 if (!onStillWater) {
-                    ivec3 baseBlk = ivec3(floor(worldPos - viewDir * 0.04));
+                    ivec3 baseBlk = ivec3(floor(worldPos));
                     for (int dy = 1; dy <= 12; dy++) {
                         ivec3 cand = baseBlk + ivec3(0, dy, 0);
                         if (isStillWaterCell(cand)) {
                             onStillWater = true;
                             waterBlk = cand;
-                            break;
-                        }
-                        if (isVoxelOccupied(cand) || isFoliageVoxel(cand)) {
                             break;
                         }
                     }
@@ -1311,25 +1214,24 @@ public final class VoxelRayShaderProgram {
                     }
                 }
 
+                // Distance-tolerant exact water-plane intersection (y = waterBlk.y + 8/9)
                 float surfY = float(waterBlk.y) + 0.8888889;
-                if (u_CameraPos.y <= surfY + 0.02 || worldPos.y > surfY + 0.25) {
+                if (u_CameraPos.y <= surfY + 0.02) {
                     outRefl = vec4(0.0);
                     return;
                 }
-
-                // Apply 2-frame checkerboard interlacing ONLY on confirmed water pixels
-                if (((int(gl_FragCoord.x) + int(gl_FragCoord.y) + u_FrameParity) & 1) != 0) {
-                    discard;
-                }
-
                 vec3 surfPos = vec3(worldPos.x, surfY, worldPos.z);
                 float surfDist = camDist;
                 float tPlane = (surfY - u_CameraPos.y) / viewDir.y;
-                float tTol = 0.45 + camDist * 0.04;
+                float tTol = 0.80 + camDist * 0.06;
                 if (tPlane > 0.05 && tPlane <= camDist + tTol) {
                     vec3 planeHit = u_CameraPos + viewDir * tPlane;
                     ivec3 pBlk = ivec3(floor(planeHit.x), waterBlk.y, floor(planeHit.z));
-                    if (isStillWaterCell(pBlk)) {
+                    if (isStillWaterCell(pBlk)
+                            || isStillWaterCell(pBlk + ivec3(1, 0, 0))
+                            || isStillWaterCell(pBlk + ivec3(-1, 0, 0))
+                            || isStillWaterCell(pBlk + ivec3(0, 0, 1))
+                            || isStillWaterCell(pBlk + ivec3(0, 0, -1))) {
                         surfPos = planeHit;
                         surfDist = tPlane;
                     }
@@ -1345,7 +1247,7 @@ public final class VoxelRayShaderProgram {
                     return;
                 }
 
-                // Lively multi-octave animated water waves (expressive up close, smoothly calmed at distance -> zero horizontal stripes!)
+                // Lively multi-octave animated water waves
                 vec3 specNormal = vec3(0.0, 1.0, 0.0);
                 vec3 rayNormal = vec3(0.0, 1.0, 0.0);
                 float waveCrest = 0.0;
@@ -1369,22 +1271,16 @@ public final class VoxelRayShaderProgram {
                 vec3 specReflDir = normalize(reflect(viewDir, specNormal));
                 vec3 rPos = vec3(surfPos.x, surfY + 0.03, surfPos.z);
 
-                // Reflected sky gradient + reflected clouds + soft sun shimmer + wave crest glint
+                // Reflected sky gradient + subtle procedural reflected clouds + soft sun shimmer + wave crest glint
                 float skyT = pow(clamp(reflDir.y, 0.0, 1.0), 0.55);
                 vec3 reflCol = mix(u_SkyFogColor, u_SkyZenithColor, skyT);
-                if (u_CloudHeight > -1000.0 && reflDir.y > 0.02 && rPos.y < u_CloudHeight) {
-                    float tC = (u_CloudHeight - rPos.y) / reflDir.y;
-                    vec2 cHitXZ = rPos.xz + reflDir.xz * tC;
-                    vec2 cUv = (cHitXZ - u_CloudGridMinXZ) / (64.0 * u_CloudCellSize);
-                    if (cUv.x >= 0.0 && cUv.x <= 1.0 && cUv.y >= 0.0 && cUv.y <= 1.0) {
-                        float cOcc = texture(u_CloudShadowGrid, cUv).r;
-                        if (cOcc > 0.5) {
-                            float cEdge = smoothstep(0.0, 0.12, min(min(cUv.x, 1.0 - cUv.x), min(cUv.y, 1.0 - cUv.y)));
-                            vec3 baseCloud = mix(u_CloudBottomTint, u_CloudTopTint, 0.35) * mix(0.32, 0.96, u_DayFactor);
-                            vec3 tintedCloud = mix(reflCol, baseCloud, clamp(u_CloudTintStrength * 0.78, 0.35, 0.92));
-                            reflCol = mix(reflCol, tintedCloud, cEdge * 0.85);
-                        }
-                    }
+                if (reflDir.y > 0.04) {
+                    vec2 cUv = (reflDir.xz / max(reflDir.y, 0.08)) * 0.85 + vec2(u_TimeSec * 0.012, 0.0);
+                    vec2 cCell = floor(cUv * 2.2);
+                    float cHash = fract(sin(dot(cCell, vec2(127.1, 311.7))) * 43758.5453);
+                    float cBand = smoothstep(0.56, 0.84, cHash) * smoothstep(0.04, 0.24, reflDir.y);
+                    vec3 cTint = mix(vec3(0.28, 0.32, 0.42), vec3(0.95, 0.96, 0.98), u_DayFactor);
+                    reflCol = mix(reflCol, cTint, cBand * 0.28);
                 }
                 float sunDot = max(dot(specReflDir, normalize(u_SunDir)), 0.0);
                 float sunSpec = pow(sunDot, 26.0) * u_DayFactor;
@@ -1407,60 +1303,19 @@ public final class VoxelRayShaderProgram {
                 int hitAxis = 1;
                 float maxReflDist = max(20.0, float(u_WaterReflectSteps) * 0.92);
                 vec3 skyReflCol = reflCol;
-                vec3 glassTintAcc = vec3(1.0);
-                float glassCover = 0.0;
-
-                float bestEntT = maxReflDist;
-                vec3 bestEntCol = vec3(0.0);
-                if (u_EnableEntitySSR == 1 && u_ReflEntityCount > 0) {
-                    for (int ei = 0; ei < 16; ei++) {
-                        if (ei >= u_ReflEntityCount) break;
-                        float et = intersectRayAABBDist(rPos, reflDir, u_ReflEntityMin[ei], u_ReflEntityMax[ei], bestEntT);
-                        if (et > 0.0) {
-                            bestEntT = et;
-                            bestEntCol = u_ReflEntityCol[ei];
-                        }
-                    }
-                }
-
-                bool hitAnyBlock = false;
                 for (int s = 0; s < 96; s++) {
                     if (s >= u_WaterReflectSteps) break;
-                    if (tCur >= bestEntT) break;
-                    if (cell.y > u_WaterMaxSolidY && reflDir.y >= 0.0 && glassCover <= 0.01) break;
+                    if (cell.y > u_WaterMaxSolidY && reflDir.y >= 0.0) break;
                     if (any(lessThan(cell, u_GridMinBlock)) || any(greaterThanEqual(cell, gridMaxBlock))) break;
-
-                    bool hitSolid = (s > 0) && isVoxelOccupied(cell);
-                    vec4 bInfo = vec4(0.0);
-                    bool hitFullFoliage = false;
-                    if (!hitSolid && s > 0 && u_EnableFullWaterReflect == 1 && tCur <= 16.0) {
-                        bInfo = fetchWaterGrid(cell);
-                        if (bInfo.a > 0.25 && bInfo.a < 0.45) {
-                            hitFullFoliage = hitCrossedFoliage(rPos, reflDir, cell, maxReflDist);
-                        }
-                    }
-                    if (!hitSolid && !hitFullFoliage && s > 0) {
-                        vec4 rg = fetchWaterRayGlass(cell);
-                        if (rg.a > 0.25) {
-                            if (rg.a > 0.75) {
-                                glassTintAcc *= mix(vec3(1.0), rg.rgb, 0.55);
-                            } else {
-                                glassTintAcc *= vec3(0.92, 0.96, 1.0);
-                            }
-                            glassCover = max(glassCover, 0.35);
-                        }
-                    }
-
-                    if (hitSolid || hitFullFoliage) {
-                        if (!hitFullFoliage) bInfo = fetchWaterGrid(cell);
+                    if (s > 0 && isVoxelOccupied(cell)) {
+                        vec4 bInfo = fetchWaterGrid(cell);
+                        vec3 baseCol = (bInfo.a > 0.68) ? bInfo.rgb : mix(u_SkyFogColor, vec3(0.32, 0.40, 0.34), 0.55);
                         vec3 hitPos = rPos + reflDir * tCur;
-                        vec3 baseCol = (bInfo.a > 0.25)
-                            ? sampleBlockTileTex(bInfo, hitPos, hitAxis)
-                            : mix(u_SkyFogColor, vec3(0.32, 0.40, 0.34), 0.55);
-                        float texGrain = mix(1.0, mcBlockTexDetail(hitPos, hitAxis, baseCol, tCur), 0.35);
+                        float texGrain = blockTexelShade(hitPos, tCur);
                         float faceShade = (hitAxis == 1) ? 1.0 : ((hitAxis == 0) ? 0.84 : 0.74);
-                        float dayBright = mix(0.36, 1.0, u_DayFactor);
+                        float dayBright = mix(0.28, 1.0, u_DayFactor);
                         vec3 reflLightMult = vec3(1.0);
+                        vec3 reflDynAdd = vec3(0.0);
                         if (u_EnableReflectedLighting == 1) {
                             vec3 sDir = normalize(u_SunDir);
                             vec3 nOff = vec3(
@@ -1498,20 +1353,16 @@ public final class VoxelRayShaderProgram {
                                 }
                             }
                             vec3 litCol = u_DynamicLitTint * (1.06 + 0.28 * max(ndl, 0.0));
-                            vec3 shdCol = u_DynamicShadowTint * 0.52;
+                            vec3 shdCol = u_DynamicShadowTint * 0.48;
                             reflLightMult = mix(shdCol, litCol, reflLit * u_DayFactor);
+                            if (u_DynLightCount > 0) {
+                                reflDynAdd = evalReflDynLights(hitPos + nOff * 0.12);
+                            }
                         }
-                        // Reflection lights turned OFF during day; active at dusk & night
-                        float nightLightGate = 1.0 - smoothstep(0.15, 0.85, u_DayFactor);
-                        vec3 dynRefl = (nightLightGate > 0.01) ? (evalReflDynLights(hitPos) * nightLightGate) : vec3(0.0);
-                        vec3 blockRefl = baseCol * (reflLightMult * dayBright + dynRefl) * (texGrain * faceShade);
-                        if (glassCover > 0.01) {
-                            blockRefl *= glassTintAcc;
-                        }
+                        vec3 blockRefl = baseCol * (reflLightMult * (texGrain * faceShade * dayBright) + reflDynAdd);
                         float distFade = clamp(tCur / maxReflDist, 0.0, 1.0);
                         float farCalm = smoothstep(22.0, 42.0, surfDist);
-                        reflCol = mix(blockRefl, skyReflCol * glassTintAcc, max(distFade * 0.42, farCalm));
-                        hitAnyBlock = true;
+                        reflCol = mix(blockRefl, skyReflCol, max(distFade * 0.48, farCalm));
                         break;
                     }
                     if (tMax.x < tMax.y && tMax.x < tMax.z) {
@@ -1532,30 +1383,18 @@ public final class VoxelRayShaderProgram {
                     }
                 }
 
-                if (!hitAnyBlock && bestEntT < maxReflDist) {
-                    vec3 entHit = rPos + reflDir * bestEntT;
-                    vec4 entClip = u_ProjView * vec4(entHit - u_CameraPos, 1.0);
-                    vec3 entCol = bestEntCol;
-                    if (entClip.w > 0.05) {
-                        vec2 entUv = (entClip.xy / entClip.w) * 0.5 + 0.5;
-                        if (entUv.x > 0.01 && entUv.x < 0.99 && entUv.y > 0.01 && entUv.y < 0.99) {
-                            entCol = texture(u_SceneColor, entUv).rgb;
-                        }
-                    }
-                    float nightGate = 1.0 - smoothstep(0.15, 0.85, u_DayFactor);
-                    vec3 entLight = ((nightGate > 0.01) ? evalReflDynLights(entHit) * nightGate : vec3(0.0))
-                            + mix(u_DynamicShadowTint * 0.42, u_DynamicLitTint, u_DayFactor);
-                    reflCol = entCol * entLight * glassTintAcc;
-                } else if (!hitAnyBlock && glassCover > 0.01) {
-                    reflCol = skyReflCol * glassTintAcc;
-                }
-
                 float ndotv = clamp(-viewDir.y, 0.0, 1.0);
                 if (u_EnableFancyWater == 1) {
                     vec3 waterTint = mix(vec3(0.06, 0.24, 0.34), vec3(0.10, 0.34, 0.44), u_DayFactor);
-                    reflCol = mix(reflCol, mix(reflCol, waterTint, 0.20), ndotv * 0.55);
+                    reflCol = mix(reflCol, mix(reflCol, waterTint, 0.22), ndotv * 0.60);
                 }
-                float fresnel = mix(0.18, 0.74, pow(1.0 - ndotv, 2.8)) * gridFade;
+
+                // Reduce saturation on water reflection for a calmer, more natural look
+                float reflLuma = dot(reflCol, vec3(0.2126, 0.7152, 0.0722));
+                reflCol = mix(vec3(reflLuma), reflCol, 0.72);
+
+                // Crisp Schlick-style Fresnel: transparent looking straight down, strong reflection at grazing angles
+                float fresnel = mix(0.18, 0.68, pow(1.0 - ndotv, 3.0)) * gridFade;
                 outRefl = vec4(clamp(reflCol, 0.0, 1.0), fresnel);
             }
             """;
@@ -2156,7 +1995,7 @@ public final class VoxelRayShaderProgram {
                     color *= mix(vec3(1.0), cloudTint, clamp(u_CloudTintStrength, 0.0, 1.4));
                 }
 
-                if (u_EnableWaterReflect == 1 && centerMask.g > 0.85) {
+                if (u_EnableWaterReflect == 1) {
                     vec4 wCenter = texture(u_WaterReflectTex, vUv);
                     if (wCenter.a > 0.02) {
                         vec2 wUv = vUv;
@@ -2186,7 +2025,7 @@ public final class VoxelRayShaderProgram {
                                     wRefl.rgb = bSum / aSum;
                                 }
                             }
-                            color = mix(color, wRefl.rgb, clamp(wRefl.a, 0.0, 0.78));
+                            color = mix(color, wRefl.rgb, clamp(wRefl.a, 0.0, 0.72));
                         }
                     }
                 }

@@ -959,10 +959,6 @@ public final class VoxelRayRenderer {
             GL13.glActiveTexture(GL13.GL_TEXTURE2);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, waterGridTexId);
             GL20.glUniform1i(GL20.glGetUniformLocation(wrProg, "u_WaterGrid"), 2);
-            int tileAtlasTexId = BlockTileAtlas.uploadIfDirty();
-            GL13.glActiveTexture(GL13.GL_TEXTURE6);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, tileAtlasTexId);
-            GL20.glUniform1i(GL20.glGetUniformLocation(wrProg, "u_BlockTileAtlas"), 6);
             GL20.glUniform3i(GL20.glGetUniformLocation(wrProg, "u_WaterMin"),
                     WATER_REFLECT_BUILDER.getMinX(), WATER_REFLECT_BUILDER.getMinY(), WATER_REFLECT_BUILDER.getMinZ());
             GL20.glUniform1i(GL20.glGetUniformLocation(wrProg, "u_WaterGridSize"),
@@ -1000,83 +996,10 @@ public final class VoxelRayRenderer {
             GL20.glUniform1f(GL20.glGetUniformLocation(wrProg, "u_TimeSec"), timeSec);
             GL20.glUniform3f(GL20.glGetUniformLocation(wrProg, "u_DynamicLitTint"), curLitR, curLitG, curLitB);
             GL20.glUniform3f(GL20.glGetUniformLocation(wrProg, "u_DynamicShadowTint"), curShdR, curShdG, curShdB);
-            GL20.glUniform1i(GL20.glGetUniformLocation(wrProg, "u_FrameParity"), frameParity);
-            GL20.glUniform1f(GL20.glGetUniformLocation(wrProg, "u_CloudHeight"),
-                    (cloudShadowsReady && cloudHeightUniform > -1000.0f) ? cloudHeightUniform : -9999.0f);
-            if (cloudShadowsReady && cloudHeightUniform > -1000.0f) {
-                GL13.glActiveTexture(GL13.GL_TEXTURE3);
-                GL11.glBindTexture(GL11.GL_TEXTURE_2D, cloudShadowTexId);
-                GL20.glUniform1i(GL20.glGetUniformLocation(wrProg, "u_CloudShadowGrid"), 3);
-                GL20.glUniform2f(GL20.glGetUniformLocation(wrProg, "u_CloudGridMinXZ"),
-                        (float) CLOUD_SHADOW_BUILDER.getMinX(), (float) CLOUD_SHADOW_BUILDER.getMinZ());
-                GL20.glUniform1f(GL20.glGetUniformLocation(wrProg, "u_CloudCellSize"),
-                        (float) CloudShadowGridBuilder.CELL_SIZE);
-            }
-            GL20.glUniform3f(GL20.glGetUniformLocation(wrProg, "u_CloudTopTint"), curCloudTopR, curCloudTopG, curCloudTopB);
-            GL20.glUniform3f(GL20.glGetUniformLocation(wrProg, "u_CloudBottomTint"), curCloudBotR, curCloudBotG, curCloudBotB);
-            GL20.glUniform1f(GL20.glGetUniformLocation(wrProg, "u_CloudTintStrength"),
-                    VoxelRayConfig.CLIENT.cloudTintStrength.get().floatValue());
-            GL20.glUniform1i(GL20.glGetUniformLocation(wrProg, "u_HasRayGlassGrid"), glassGridReady ? 1 : 0);
-            if (glassGridReady) {
-                GL13.glActiveTexture(GL13.GL_TEXTURE4);
-                GL11.glBindTexture(GL11.GL_TEXTURE_2D, coloredGlassTexId);
-                GL20.glUniform1i(GL20.glGetUniformLocation(wrProg, "u_RayGlassGrid"), 4);
-                GL20.glUniform3i(GL20.glGetUniformLocation(wrProg, "u_RayGlassMin"),
-                        COLORED_GLASS_BUILDER.getMinX(), COLORED_GLASS_BUILDER.getMinY(), COLORED_GLASS_BUILDER.getMinZ());
-            }
             GL13.glActiveTexture(GL13.GL_TEXTURE5);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, dlListTexId);
             GL20.glUniform1i(GL20.glGetUniformLocation(wrProg, "u_DynLightListTex"), 5);
             GL20.glUniform1i(GL20.glGetUniformLocation(wrProg, "u_DynLightCount"), dynLightCount);
-
-            boolean fullRefl = VoxelRayConfig.CLIENT.enableFullWaterReflections.get();
-            boolean entitySsr = VoxelRayConfig.CLIENT.enableEntityScreenSpaceReflect.get();
-            GL20.glUniform1i(GL20.glGetUniformLocation(wrProg, "u_EnableFullWaterReflect"), fullRefl ? 1 : 0);
-            GL20.glUniform1i(GL20.glGetUniformLocation(wrProg, "u_EnableEntitySSR"), entitySsr ? 1 : 0);
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                FloatBuffer pBuf = stack.mallocFloat(16);
-                projView.get(pBuf);
-                GL20.glUniformMatrix4fv(GL20.glGetUniformLocation(wrProg, "u_ProjView"), false, pBuf);
-            }
-            GL13.glActiveTexture(GL13.GL_TEXTURE7);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, SHADERS.getSceneCopyTex());
-            GL20.glUniform1i(GL20.glGetUniformLocation(wrProg, "u_SceneColor"), 7);
-            int reflEntCount = 0;
-            if (entitySsr) {
-                float[] eMin = new float[16 * 3];
-                float[] eMax = new float[16 * 3];
-                float[] eCol = new float[16 * 3];
-                double maxEntR2 = Math.pow(WATER_REFLECT_BUILDER.getSizeXZ() + 16.0, 2.0);
-                List<Entity> reflCands = new ArrayList<>();
-                for (Entity e : level.entitiesForRendering()) {
-                    if (!e.isAlive() || e.isInvisible()) continue;
-                    if (e.distanceToSqr(camPos) <= maxEntR2) {
-                        reflCands.add(e);
-                    }
-                }
-                reflCands.sort(Comparator.comparingDouble(e -> e.distanceToSqr(camPos)));
-                for (Entity e : reflCands) {
-                    if (reflEntCount >= 16) break;
-                    AABB box = e.getBoundingBox();
-                    int base = reflEntCount * 3;
-                    eMin[base] = (float) box.minX; eMin[base + 1] = (float) box.minY; eMin[base + 2] = (float) box.minZ;
-                    eMax[base] = (float) box.maxX; eMax[base + 1] = (float) box.maxY; eMax[base + 2] = (float) box.maxZ;
-                    if (e instanceof Player) {
-                        eCol[base] = 0.28f; eCol[base + 1] = 0.54f; eCol[base + 2] = 0.82f;
-                    } else if (e instanceof LivingEntity) {
-                        eCol[base] = 0.62f; eCol[base + 1] = 0.56f; eCol[base + 2] = 0.48f;
-                    } else {
-                        eCol[base] = 0.85f; eCol[base + 1] = 0.78f; eCol[base + 2] = 0.52f;
-                    }
-                    reflEntCount++;
-                }
-                if (reflEntCount > 0) {
-                    GL20.glUniform3fv(GL20.glGetUniformLocation(wrProg, "u_ReflEntityMin"), eMin);
-                    GL20.glUniform3fv(GL20.glGetUniformLocation(wrProg, "u_ReflEntityMax"), eMax);
-                    GL20.glUniform3fv(GL20.glGetUniformLocation(wrProg, "u_ReflEntityCol"), eCol);
-                }
-            }
-            GL20.glUniform1i(GL20.glGetUniformLocation(wrProg, "u_ReflEntityCount"), reflEntCount);
             GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
         }
 
