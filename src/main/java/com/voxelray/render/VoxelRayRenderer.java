@@ -6,7 +6,9 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.voxelray.config.VoxelRayConfig;
-import com.voxelray.config.VoxelRayWarmupScreen;
+import com.voxelray.voxel.BlockTileAtlas;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.minecraft.client.gui.GuiGraphics;
 import com.voxelray.voxel.CloudShadowGridBuilder;
 import com.voxelray.voxel.ColoredGlassGridBuilder;
 import com.voxelray.voxel.AsyncWorldScanner;
@@ -87,13 +89,42 @@ public final class VoxelRayRenderer {
     private static float curCloudTopR = 1.0f, curCloudTopG = 1.0f, curCloudTopB = 1.0f;
     private static float curCloudBotR = 0.78f, curCloudBotG = 0.84f, curCloudBotB = 0.94f;
     private static boolean paletteInitialized = false;
-    private static boolean warmupPending = false;
     private static boolean warmupActive = false;
+    private static long warmupStartMs = 0L;
     private static int frameParity = 0;
 
-    public static void markWarmupDone() {
-        warmupPending = false;
-        warmupActive = false;
+    @SubscribeEvent
+    public static void onRenderGui(RenderGuiEvent.Post event) {
+        if (!warmupActive || !VoxelRayConfig.isActive()) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null || mc.screen != null) {
+            return;
+        }
+        GuiGraphics g = event.getGuiGraphics();
+        int sw = mc.getWindow().getGuiScaledWidth();
+        int sh = mc.getWindow().getGuiScaledHeight();
+        long elapsed = System.currentTimeMillis() - warmupStartMs;
+        long remainSec = Math.max(0L, (15_000L - elapsed + 999L) / 1000L);
+        float treeProgress = getWarmupProgress();
+        float barProgress = Math.max(treeProgress, Math.min(1.0f, elapsed / 15_000.0f) * 0.25f);
+
+        int boxW = 240;
+        int boxH = 54;
+        int x1 = (sw - boxW) / 2;
+        int y1 = sh / 2 - boxH / 2;
+        g.fill(x1, y1, x1 + boxW, y1 + boxH, 0xDD0D1117);
+        g.fill(x1, y1, x1 + boxW, y1 + 1, 0xAA38BDF8);
+        g.fill(x1, y1 + boxH - 1, x1 + boxW, y1 + boxH, 0x6638BDF8);
+        g.drawCenteredString(mc.font, "§b§lLossless Shaders §7Warming 64-Tree (" + Math.round(treeProgress * 100.0f) + "%)",
+                sw / 2, y1 + 9, 0xFFFFFF);
+        int barX1 = x1 + 16;
+        int barX2 = x1 + boxW - 16;
+        int barY1 = y1 + 24;
+        g.fill(barX1, barY1, barX2, barY1 + 8, 0xFF1F2937);
+        g.fill(barX1, barY1, barX1 + Math.round((barX2 - barX1) * Math.max(0.0f, Math.min(1.0f, barProgress))), barY1 + 8, 0xFF38BDF8);
+        g.drawCenteredString(mc.font, "Ready in " + remainSec + "s...", sw / 2, y1 + 38, 0x94A3B8);
     }
 
     public static float getWarmupProgress() {
@@ -129,8 +160,8 @@ public final class VoxelRayRenderer {
     @SubscribeEvent
     public static void onLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {
         if (VoxelRayConfig.isActive() && VoxelRayConfig.CLIENT.enableWarmupScreen.get()) {
-            warmupPending = true;
-            warmupActive = false;
+            warmupActive = true;
+            warmupStartMs = System.currentTimeMillis();
         }
     }
 
@@ -144,12 +175,14 @@ public final class VoxelRayRenderer {
         if (level == null || mc.player == null) {
             return;
         }
-        if (warmupPending && mc.screen == null) {
-            warmupPending = false;
-            warmupActive = true;
-            mc.setScreen(new VoxelRayWarmupScreen());
+        if (warmupActive) {
+            long elapsed = System.currentTimeMillis() - warmupStartMs;
+            if (elapsed >= 15_000L || (elapsed >= 1_500L && getWarmupProgress() >= 0.995f)) {
+                warmupActive = false;
+            }
         }
         TREE_BUILDER.update(level, mc.player.chunkPosition().x, mc.player.chunkPosition().z, warmupActive);
+        BlockTileAtlas.processPendingOnMainThread();
         BlockPos lookPos = (mc.hitResult instanceof BlockHitResult bhr) ? bhr.getBlockPos() : null;
         TREE_BUILDER.refreshNearbyLive(level, mc.player.chunkPosition().x, mc.player.getBlockY(), mc.player.chunkPosition().z, lookPos);
         if (VoxelRayConfig.CLIENT.enableSubBlockVoxels.get()) {
@@ -190,11 +223,11 @@ public final class VoxelRayRenderer {
         COLORED_GLASS_BUILDER.destroy();
         WATER_REFLECT_BUILDER.destroy();
         CLOUD_SHADOW_BUILDER.destroy();
+        BlockTileAtlas.destroy();
         ASYNC_SCANNER.resetState();
         smoothedSkyAdapt = 1.0f;
         SHADERS.destroy();
         paletteInitialized = false;
-        warmupPending = false;
         warmupActive = false;
         rayLockActive = false;
         pendingRayLockCapture = false;
@@ -918,6 +951,10 @@ public final class VoxelRayRenderer {
             GL13.glActiveTexture(GL13.GL_TEXTURE2);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, waterGridTexId);
             GL20.glUniform1i(GL20.glGetUniformLocation(wrProg, "u_WaterGrid"), 2);
+            int tileAtlasTexId = BlockTileAtlas.uploadIfDirty();
+            GL13.glActiveTexture(GL13.GL_TEXTURE6);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, tileAtlasTexId);
+            GL20.glUniform1i(GL20.glGetUniformLocation(wrProg, "u_BlockTileAtlas"), 6);
             GL20.glUniform3i(GL20.glGetUniformLocation(wrProg, "u_WaterMin"),
                     WATER_REFLECT_BUILDER.getMinX(), WATER_REFLECT_BUILDER.getMinY(), WATER_REFLECT_BUILDER.getMinZ());
             GL20.glUniform1i(GL20.glGetUniformLocation(wrProg, "u_WaterGridSize"),

@@ -79,7 +79,7 @@ public final class VoxelRayConfig {
                 CLIENT.cloudShadowUpdateTicks.set(20);
                 CLIENT.enableShadowGradient.set(true);
                 CLIENT.shadowGradientChunks.set(3);
-                CLIENT.shadowGradientNearPixels.set(13);
+                CLIENT.shadowGradientNearPixels.set(7);
                 CLIENT.shadowGradientFarPixels.set(1);
                 CLIENT.enableSmallShadowSoften.set(true);
                 CLIENT.enableLightPriority.set(true);
@@ -116,7 +116,7 @@ public final class VoxelRayConfig {
                 CLIENT.cloudShadowUpdateTicks.set(10);
                 CLIENT.enableShadowGradient.set(true);
                 CLIENT.shadowGradientChunks.set(4);
-                CLIENT.shadowGradientNearPixels.set(13);
+                CLIENT.shadowGradientNearPixels.set(7);
                 CLIENT.shadowGradientFarPixels.set(1);
                 CLIENT.enableSmallShadowSoften.set(true);
                 CLIENT.enableLightPriority.set(true);
@@ -156,7 +156,7 @@ public final class VoxelRayConfig {
                 CLIENT.cloudShadowUpdateTicks.set(5);
                 CLIENT.enableShadowGradient.set(true);
                 CLIENT.shadowGradientChunks.set(6);
-                CLIENT.shadowGradientNearPixels.set(13);
+                CLIENT.shadowGradientNearPixels.set(7);
                 CLIENT.shadowGradientFarPixels.set(1);
                 CLIENT.enableSmallShadowSoften.set(true);
                 CLIENT.enableLightPriority.set(true);
@@ -548,8 +548,8 @@ public final class VoxelRayConfig {
                     .comment("Legacy static gradient width (superseded by distance-tied near/far pixels).")
                     .defineInRange("shadowGradientPixels", 8, 4, 34);
             shadowGradientNearPixels = builder
-                    .comment("Shadow gradient pixel radius when close to the surface (default 13 px; tunable for higher resolutions).")
-                    .defineInRange("shadowGradientNearPixels", 13, 4, 48);
+                    .comment("Shadow gradient pixel radius when close to the surface (default 7 px; tunable for higher resolutions).")
+                    .defineInRange("shadowGradientNearPixels", 7, 4, 48);
             shadowGradientFarPixels = builder
                     .comment("Shadow gradient pixel radius at/beyond 5 chunks (default 1 px).")
                     .defineInRange("shadowGradientFarPixels", 1, 1, 16);

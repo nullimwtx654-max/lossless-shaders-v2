@@ -598,7 +598,7 @@ public final class VoxelRayConfigScreen extends Screen {
                         "Softly blurs very distant horizon pixels for a gentle cinematic look.");
                 y += step;
 
-                List<Integer> nearPxVals = List.of(8, 13, 18, 24, 34, 48);
+                List<Integer> nearPxVals = List.of(4, 7, 10, 13, 18, 24);
                 addDescribed(CycleButton.<Integer>builder(val -> Component.literal(val + " px"))
                         .withValues(nearPxVals)
                         .withInitialValue(nearest(nearPxVals, VoxelRayConfig.CLIENT.shadowGradientNearPixels.get()))
@@ -609,7 +609,7 @@ public final class VoxelRayConfigScreen extends Screen {
                                     markCustomGraphics();
                                     lastTappedDesc = "Close-up shadow gradient width set to " + val + " px (exponential curve).";
                                 }),
-                        "Max shadow gradient pixel radius up close (default 13 px; increase for higher resolutions).");
+                        "Max shadow gradient pixel radius up close (default 7 px; increase for higher resolutions).");
 
                 List<Integer> farPxVals = List.of(1, 2, 3, 4, 6);
                 addDescribed(CycleButton.<Integer>builder(val -> Component.literal(val + " px"))
