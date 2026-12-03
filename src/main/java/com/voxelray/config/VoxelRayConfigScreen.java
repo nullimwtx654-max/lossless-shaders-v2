@@ -24,7 +24,7 @@ import java.util.Map;
  */
 public final class VoxelRayConfigScreen extends Screen {
     private static final List<String> PRESETS = List.of("minimal", "performance", "balanced", "ultra", "custom");
-    private static final List<String> FEEL_PRESETS = List.of("original", "realistic", "horror", "vibrant", "cinematic", "dreamy", "custom");
+    private static final List<String> FEEL_PRESETS = List.of("original", "overhaul", "realistic", "horror", "vibrant", "cinematic", "dreamy", "custom");
 
     private final Screen parent;
     private int activeTab = 0;
@@ -63,6 +63,7 @@ public final class VoxelRayConfigScreen extends Screen {
 
     private static String feelLabel(String id) {
         return switch (id.toLowerCase()) {
+            case "overhaul" -> "Overhaul";
             case "realistic" -> "Realistic";
             case "horror" -> "Horror";
             case "vibrant" -> "Vibrant";
@@ -375,6 +376,22 @@ public final class VoxelRayConfigScreen extends Screen {
                                 lastTappedDesc = "Filmic ACES tone mapping for rich highlights and balanced contrast.";
                             }),
                     "Filmic ACES tone mapping prevents bright highlights from clipping.");
+            y += step;
+
+            String curPost = VoxelRayConfig.CLIENT.postProcessMode.get();
+            if (!"overhaul".equalsIgnoreCase(curPost)) curPost = "original";
+            addDescribed(CycleButton.<String>builder(val -> Component.literal("overhaul".equals(val) ? "Overhaul" : "Original"))
+                    .withValues(List.of("original", "overhaul"))
+                    .withInitialValue(curPost)
+                    .create(leftX, y, colW, btnH,
+                            Component.literal("Post FX"),
+                            (btn, val) -> {
+                                VoxelRayConfig.CLIENT.postProcessMode.set(val);
+                                lastTappedDesc = "overhaul".equals(val)
+                                        ? "Overhaul post-processing: Complementary-inspired (normal) & Hysteria-inspired (Horror)."
+                                        : "Original Lossless Shaders post-processing, fog, godrays & ACES grading.";
+                            }),
+                    "Switch between Original post-processing and Overhaul (Complementary-inspired for non-horror, Hysteria-inspired for horror).");
 
         } else if (activeTab == 2) {
             // LOOK / FEEL & CUSTOM FEEL ADVANCED TAB

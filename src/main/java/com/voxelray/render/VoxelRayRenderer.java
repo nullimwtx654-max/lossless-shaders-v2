@@ -426,6 +426,22 @@ public final class VoxelRayRenderer {
             }
         }
 
+        boolean isOverhaul = "overhaul".equalsIgnoreCase(VoxelRayConfig.CLIENT.postProcessMode.get());
+        boolean isHorrorFeel = "horror".equalsIgnoreCase(VoxelRayConfig.CLIENT.feelPreset.get());
+        if (isOverhaul && level.dimension().equals(Level.OVERWORLD)) {
+            if (isHorrorFeel) {
+                // Hysteria-inspired cold pale overcast & eerie desaturated mist palette
+                bLitR = 0.94f; bLitG = 0.91f; bLitB = 0.98f;
+                bShdR = 0.72f; bShdG = 0.76f; bShdB = 0.88f;
+                bHazeR = 0.34f; bHazeG = 0.38f; bHazeB = 0.44f;
+            } else {
+                // Complementary-inspired warm golden-amber noon & crisp sky-derived shadow ambient
+                bLitR = 1.16f; bLitG = 1.07f; bLitB = 0.88f;
+                bShdR = 0.74f; bShdG = 0.86f; bShdB = 1.12f;
+                bHazeR = 0.70f; bHazeG = 0.84f; bHazeB = 0.98f;
+            }
+        }
+
         // 2. Smooth continuous time-of-day modulation (sunrise yellow -> noon -> sunset orange -> night indigo)
         long dayTick = Math.floorMod(level.getDayTime(), 24000L);
         float morningDist = (dayTick >= 22400L) ? (24000L - dayTick) : dayTick;
@@ -1161,6 +1177,10 @@ public final class VoxelRayRenderer {
                 VoxelRayConfig.CLIENT.enableVignette.get() ? 1 : 0);
         GL20.glUniform1i(GL20.glGetUniformLocation(compProg, "u_EnableAces"),
                 VoxelRayConfig.CLIENT.enableAcesTonemap.get() ? 1 : 0);
+        GL20.glUniform1i(GL20.glGetUniformLocation(compProg, "u_PostProcessMode"),
+                "overhaul".equalsIgnoreCase(VoxelRayConfig.CLIENT.postProcessMode.get()) ? 1 : 0);
+        GL20.glUniform1i(GL20.glGetUniformLocation(compProg, "u_IsHorrorFeel"),
+                "horror".equalsIgnoreCase(VoxelRayConfig.CLIENT.feelPreset.get()) ? 1 : 0);
         GL20.glUniform1i(GL20.glGetUniformLocation(compProg, "u_DebugOverlayMode"),
                 (debugVoxelOn || rayLockActive) ? 1 : 0);
 

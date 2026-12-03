@@ -305,6 +305,29 @@ public final class VoxelRayConfig {
                 CLIENT.enableSubtleDof.set(true);
                 CLIENT.fogDistanceChunks.set(7);
             }
+            case "overhaul" -> {
+                CLIENT.feelPreset.set("overhaul");
+                CLIENT.postProcessMode.set("overhaul");
+                CLIENT.shadowStrength.set(0.46);
+                CLIENT.shadowSaturation.set(1.30);
+                CLIENT.dynamicTintIntensity.set(0.85);
+                CLIENT.ambientBrightness.set(1.00);
+                CLIENT.sunlitBrightness.set(1.08);
+                CLIENT.colorWarmth.set(0.04);
+                CLIENT.saturation.set(1.06);
+                CLIENT.contrast.set(1.06);
+                CLIENT.vibrance.set(0.22);
+                CLIENT.exposure.set(1.02);
+                CLIENT.cloudTintStrength.set(0.95);
+                CLIENT.cloudUndersideDepth.set(0.55);
+                CLIENT.enableGodRays.set(true);
+                CLIENT.enableBloom.set(true);
+                CLIENT.enableAtmoHaze.set(true);
+                CLIENT.enableVignette.set(false);
+                CLIENT.enableAcesTonemap.set(true);
+                CLIENT.enableSubtleDof.set(false);
+                CLIENT.fogDistanceChunks.set(8);
+            }
             case "dreamy" -> {
                 CLIENT.feelPreset.set("dreamy");
                 CLIENT.shadowStrength.set(0.30);
@@ -405,6 +428,7 @@ public final class VoxelRayConfig {
         public final ModConfigSpec.DoubleValue saturation;
         public final ModConfigSpec.DoubleValue vibrance;
         public final ModConfigSpec.ConfigValue<String> feelPreset;
+        public final ModConfigSpec.ConfigValue<String> postProcessMode;
         public final ModConfigSpec.DoubleValue sunlitBrightness;
         public final ModConfigSpec.DoubleValue colorWarmth;
 
@@ -580,8 +604,11 @@ public final class VoxelRayConfig {
             saturation = builder.defineInRange("saturation", 1.08, 0.5, 1.6);
             vibrance = builder.defineInRange("vibrance", 0.16, 0.0, 0.8);
             feelPreset = builder
-                    .comment("Visual Feel / Art-Style mood preset: original, realistic, horror, vibrant, cinematic, dreamy, custom.")
+                    .comment("Visual Feel / Art-Style mood preset: original, overhaul, realistic, horror, vibrant, cinematic, dreamy, custom.")
                     .define("feelPreset", "original");
+            postProcessMode = builder
+                    .comment("Post-processing & atmosphere pipeline: original, overhaul (Complementary-inspired for non-horror, Hysteria-inspired for horror).")
+                    .define("postProcessMode", "original");
             sunlitBrightness = builder
                     .comment("Brightness boost on sunlit areas (0.80 to 1.40, default 1.08).")
                     .defineInRange("sunlitBrightness", 1.08, 0.80, 1.40);

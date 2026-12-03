@@ -1797,6 +1797,8 @@ public final class VoxelRayShaderProgram {
             uniform int u_EnableSubtleDof;
             uniform int u_EnableVignette;
             uniform int u_EnableAces;
+            uniform int u_PostProcessMode;
+            uniform int u_IsHorrorFeel;
             uniform int u_DebugOverlayMode;
 
             uniform float u_Exposure;
@@ -1808,6 +1810,20 @@ public final class VoxelRayShaderProgram {
 
             vec3 acesFilmic(vec3 x) {
                 return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+            }
+
+            // Complementary-inspired modified Lottes tonemap with dark-lift readability
+            vec3 lottesCompTonemap(vec3 c) {
+                vec3 a = vec3(1.12);
+                vec3 d = vec3(0.96);
+                vec3 hdrMax = vec3(8.0);
+                vec3 midIn = vec3(0.24);
+                vec3 midOut = vec3(0.24);
+                vec3 b = (-pow(midIn, a) + pow(hdrMax, a) * midOut) / ((pow(hdrMax, a * d) - pow(midIn, a * d)) * midOut);
+                vec3 cTerm = (pow(hdrMax, a * d) * pow(midIn, a) - pow(hdrMax, a) * pow(midIn, a * d) * midOut) / ((pow(hdrMax, a * d) - pow(midIn, a * d)) * midOut);
+                vec3 mapped = pow(max(c, vec3(0.0)), a) / (pow(max(c, vec3(0.0)), a * d) * b + cTerm);
+                float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+                return clamp(mix(mapped, c, smoothstep(0.18, 0.02, lum) * 0.35), 0.0, 1.0);
             }
 
             void main() {
@@ -2035,23 +2051,39 @@ public final class VoxelRayShaderProgram {
                 }
 
                 // Fancy: Volumetric screen-space sun shafts (God Rays)
-                if (u_EnableGodRays == 1 && u_SunVisible > 0.01 && u_RainLevel < 0.85) {
-                    vec2 delta = (vUv - u_SunScreenPos) * (1.0 / 6.0);
+                if (u_EnableGodRays == 1 && u_SunVisible > 0.01 && (u_RainLevel < 0.85 || (u_PostProcessMode == 1 && u_IsHorrorFeel == 1 && u_RainLevel < 0.95))) {
+                    int raySteps = (u_PostProcessMode == 1) ? 8 : 6;
+                    vec2 delta = (vUv - u_SunScreenPos) * (1.0 / float(raySteps));
                     vec2 rayUv = vUv;
                     float shaft = 0.0;
                     float decay = 1.0;
-                    for (int i = 0; i < 6; i++) {
+                    for (int i = 0; i < 8; i++) {
+                        if (i >= raySteps) break;
                         rayUv -= delta;
                         if (rayUv.x < 0.0 || rayUv.x > 1.0 || rayUv.y < 0.0 || rayUv.y > 1.0) break;
                         vec4 sm = texture(u_ShadowMask, rayUv);
-                        // Sky pixels (g < 0.5) emit strong sun shafts; sunlit air emits mild scatter
                         float sampleEmit = (sm.g < 0.5) ? 1.0 : (sm.r * 0.12);
                         shaft += sampleEmit * decay;
-                        decay *= 0.82;
+                        decay *= (u_PostProcessMode == 1) ? 0.84 : 0.82;
                     }
                     float distToSun = length(vUv - u_SunScreenPos);
-                    float radial = exp(-distToSun * 2.4) * u_SunVisible * (1.0 - u_RainLevel);
-                    color += u_DynamicLitTint * (shaft * 0.045 * radial);
+                    if (u_PostProcessMode == 1) {
+                        if (u_IsHorrorFeel == 1) {
+                            // Hysteria-inspired cold pale-cyan mist shafts
+                            float radial = exp(-distToSun * 1.9) * u_SunVisible * (1.0 - u_RainLevel * 0.55);
+                            color += vec3(0.62, 0.70, 0.78) * (shaft * 0.042 * radial);
+                        } else {
+                            // Complementary-inspired cyan noon / amber sunset / blue night shafts
+                            vec3 noonShaft = vec3(0.55, 0.82, 1.15);
+                            vec3 nightShaft = vec3(0.28, 0.42, 0.72);
+                            vec3 shaftTint = mix(nightShaft, mix(u_DynamicLitTint, noonShaft, 0.45), u_DayFactor);
+                            float radial = exp(-distToSun * 2.1) * u_SunVisible * (1.0 - u_RainLevel);
+                            color += shaftTint * (shaft * 0.048 * radial);
+                        }
+                    } else {
+                        float radial = exp(-distToSun * 2.4) * u_SunVisible * (1.0 - u_RainLevel);
+                        color += u_DynamicLitTint * (shaft * 0.045 * radial);
+                    }
                 }
 
                 // Subtle specular sky-glare bloom on ultra-bright sky/sun pixels (excludes clouds so cloud tint never stacks)
@@ -2100,23 +2132,60 @@ public final class VoxelRayShaderProgram {
                     }
                 }
 
-                // v1.6: Far-only atmospheric haze anchored to actual linear fogDistanceChunks (78%..98%)!
+                // Atmospheric haze & fog (Original vs Overhaul)
                 if (u_EnableAtmoHaze == 1 && centerMask.g > 0.5) {
-                    float distFactor = smoothstep(u_FogDistanceBlocks * 0.78, u_FogDistanceBlocks * 0.98, linDist);
-                    float hazeAmt = (0.14 + u_RainLevel * 0.16) * distFactor;
-                    color = mix(color, u_DynamicHazeColor, hazeAmt);
+                    if (u_PostProcessMode == 1) {
+                        if (u_IsHorrorFeel == 1) {
+                            // Hysteria-inspired close, dense bloomy horror mist
+                            float distFactor = smoothstep(u_FogDistanceBlocks * 0.28, u_FogDistanceBlocks * 0.94, linDist);
+                            float hazeAmt = (0.38 + u_RainLevel * 0.26) * distFactor;
+                            vec3 fogBloom = u_DynamicHazeColor * (1.0 + 0.14 * distFactor);
+                            color = mix(color, fogBloom, clamp(hazeAmt, 0.0, 0.78));
+                        } else {
+                            // Complementary-inspired smooth aerial perspective haze
+                            float distFactor = smoothstep(u_FogDistanceBlocks * 0.58, u_FogDistanceBlocks * 0.98, linDist);
+                            float hazeAmt = (0.18 + u_RainLevel * 0.22) * distFactor;
+                            color = mix(color, u_DynamicHazeColor, clamp(hazeAmt, 0.0, 0.65));
+                        }
+                    } else {
+                        float distFactor = smoothstep(u_FogDistanceBlocks * 0.78, u_FogDistanceBlocks * 0.98, linDist);
+                        float hazeAmt = (0.14 + u_RainLevel * 0.16) * distFactor;
+                        color = mix(color, u_DynamicHazeColor, hazeAmt);
+                    }
                 }
 
                 color *= u_AmbientBrightness * u_Exposure;
                 color = mix(color, max((color - 0.5) * u_Contrast + 0.5, vec3(0.0)), 0.65);
 
-                if (u_EnableAces == 1) {
-                    color = mix(color, acesFilmic(color * 1.08), 0.34);
+                if (u_PostProcessMode == 1) {
+                    if (u_IsHorrorFeel == 1) {
+                        // Hysteria-inspired ACES filmic low-key grading & dark desaturation
+                        if (u_EnableAces == 1) {
+                            color = mix(color, acesFilmic(color * 1.14), 0.52);
+                        }
+                        float hLum = dot(color, vec3(0.2126, 0.7152, 0.0722));
+                        color = mix(color, vec3(hLum), smoothstep(0.32, 0.04, hLum) * 0.24);
+                        vec3 hSplit = mix(vec3(0.90, 0.94, 1.02), vec3(1.00, 0.98, 0.98), smoothstep(0.25, 0.78, hLum));
+                        color *= hSplit;
+                    } else {
+                        // Complementary-inspired modified Lottes tonemap + warm/cool split
+                        if (u_EnableAces == 1) {
+                            color = mix(color, lottesCompTonemap(color * 1.05), 0.48);
+                        }
+                        float cLum = dot(color, vec3(0.2126, 0.7152, 0.0722));
+                        vec3 cSplit = mix(vec3(0.96, 0.99, 1.04), vec3(1.04, 1.01, 0.95), smoothstep(0.22, 0.76, cLum));
+                        color *= cSplit;
+                    }
+                } else {
+                    if (u_EnableAces == 1) {
+                        color = mix(color, acesFilmic(color * 1.08), 0.34);
+                    }
+                    // Subtle painterly split-tone: crisp warm golden highlights & cool luminous shadows
+                    float splitLuma = dot(color, vec3(0.2126, 0.7152, 0.0722));
+                    vec3 splitTint = mix(vec3(0.97, 0.99, 1.03), vec3(1.03, 1.01, 0.96), smoothstep(0.25, 0.75, splitLuma));
+                    color *= splitTint;
                 }
-                // Subtle painterly split-tone: crisp warm golden highlights & cool luminous shadows
-                float splitLuma = dot(color, vec3(0.2126, 0.7152, 0.0722));
-                vec3 splitTint = mix(vec3(0.97, 0.99, 1.03), vec3(1.03, 1.01, 0.96), smoothstep(0.25, 0.75, splitLuma));
-                color *= splitTint;
+
                 // Feel Color Temperature shift (-0.40 cool/horror -> +0.40 warm/golden)
                 vec3 tempShift = vec3(1.0 + u_ColorWarmth * 0.35, 1.0 + u_ColorWarmth * 0.06, 1.0 - u_ColorWarmth * 0.38);
                 color *= clamp(tempShift, vec3(0.65), vec3(1.35));
@@ -2124,13 +2193,17 @@ public final class VoxelRayShaderProgram {
                 float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
                 float maxC = max(color.r, max(color.g, color.b));
                 float minC = min(color.r, min(color.g, color.b));
-                float satAmount = clamp(mix(1.0, u_Saturation, 0.85) + u_Vibrance * 0.55 * (1.0 - (maxC - minC)) + shadowWeight * 0.18, 0.90, 1.60);
+                float bslVib = (u_PostProcessMode == 1 && u_IsHorrorFeel == 0)
+                        ? (1.0 - (maxC - minC)) * (1.0 - maxC) * ((color.r + color.g + color.b) / 3.0) * 1.45
+                        : u_Vibrance * 0.55 * (1.0 - (maxC - minC));
+                float satAmount = clamp(mix(1.0, u_Saturation, 0.85) + bslVib + shadowWeight * 0.18, 0.88, 1.60);
                 color = mix(vec3(luma), color, satAmount);
 
-                if (u_EnableVignette == 1) {
+                if (u_EnableVignette == 1 || (u_PostProcessMode == 1 && u_IsHorrorFeel == 1)) {
                     vec2 vc = vUv - vec2(0.5);
-                    float vig = 1.0 - dot(vc, vc) * 0.55;
-                    color *= clamp(vig, 0.72, 1.0);
+                    float vigStr = (u_PostProcessMode == 1 && u_IsHorrorFeel == 1) ? 0.76 : 0.55;
+                    float vig = 1.0 - dot(vc, vc) * vigStr;
+                    color *= clamp(vig, 0.64, 1.0);
                 }
 
                 // Debug Voxelization / Locked Frustum visual overlay
