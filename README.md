@@ -1,3 +1,21 @@
+if newest version isn't working use the version before it.
+
+# lossless shaders
+
+Lossless shaders is a shaderpack aimed to allow low end GPUs or CPUs to use shaders.
+
+it draws a line from each pixel on your screen to the sun to find out if it should be shaded.
+
+it divides the world into large boxes of either fully empty or fully filled space. this allows ray tracing to be done with only 10 to 15 steps per pixel.
+
+lowest graphics (ie only shadows at 4x4) reduces your fps by 1 or 2. highest graphics (everything, reflection and shadows at 3x3) reduces it by 15.
+
+this shader uses realtime approximate cube map reflection for the reflections.
+
+currently only supports neoforge.
+
+uses inspiration from histeria and complementary.
+
 # Lossless Shaders (NeoForge 1.21.1) — TEST
 
 Test builds of Lossless Shaders: standalone native 1/9th-resolution, 64-tree ray-traced shadows, sub-voxel detail, and ACES color grading for NeoForge on Minecraft 1.21.1. Compatible with Sodium.
