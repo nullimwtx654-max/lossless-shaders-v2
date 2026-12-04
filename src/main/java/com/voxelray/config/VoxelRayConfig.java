@@ -451,7 +451,7 @@ public final class VoxelRayConfig {
                     .defineInRange("maxRaySteps", 48, 16, 96);
             perAreaSun = builder
                     .comment("If false (default), uses true parallel Minecraft sun position everywhere; if true, anchors sun per 512x512 area.")
-                    .define("perAreaSun", false);
+                    .define("areaSunEnabled", false);
             enableCloudShadows = builder
                     .comment("Low-FPS blocky cloud shadow projection: treats clouds as shadow-casting blocks updated every N ticks (OFF by default).")
                     .define("enableCloudShadows", false);

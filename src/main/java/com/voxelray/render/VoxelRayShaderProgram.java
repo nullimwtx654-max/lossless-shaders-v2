@@ -360,7 +360,7 @@ public final class VoxelRayShaderProgram {
                 vec3 dir;
                 if (u_PerAreaSun == 1) {
                     vec2 areaOriginXZ = floor(worldPos.xz / 512.0) * 512.0 + 256.0;
-                    vec3 areaSunPos = vec3(areaOriginXZ.x, 64.0, areaOriginXZ.y) + normalize(u_SunDir) * 600.0;
+                    vec3 areaSunPos = vec3(areaOriginXZ.x, 64.0, areaOriginXZ.y) + normalize(u_SunDir) * 4000.0;
                     dir = normalize(areaSunPos - worldPos);
                 } else {
                     dir = normalize(u_SunDir);
@@ -937,7 +937,7 @@ public final class VoxelRayShaderProgram {
                 vec3 dir;
                 if (u_PerAreaSun == 1) {
                     vec2 areaOriginXZ = floor(worldPos.xz / 512.0) * 512.0 + 256.0;
-                    vec3 areaSunPos = vec3(areaOriginXZ.x, 64.0, areaOriginXZ.y) + normalize(u_SunDir) * 600.0;
+                    vec3 areaSunPos = vec3(areaOriginXZ.x, 64.0, areaOriginXZ.y) + normalize(u_SunDir) * 4000.0;
                     dir = normalize(areaSunPos - worldPos);
                 } else {
                     dir = normalize(u_SunDir);
