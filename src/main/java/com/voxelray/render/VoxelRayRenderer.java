@@ -88,6 +88,12 @@ public final class VoxelRayRenderer {
     private static float curHazeR = 0.74f, curHazeG = 0.84f, curHazeB = 0.96f;
     private static float curCloudTopR = 1.0f, curCloudTopG = 1.0f, curCloudTopB = 1.0f;
     private static float curCloudBotR = 0.78f, curCloudBotG = 0.84f, curCloudBotB = 0.94f;
+    private static final AtmosphereLayeredEngine.ResolvedAtmosphere LAYERED_ATMO = new AtmosphereLayeredEngine.ResolvedAtmosphere();
+    private static float curFogStartFrac = 0.74f, curFogDensity = 0.18f, curFogBloom = 0.06f, curSunlightStrength = 1.04f;
+    private static float curBlackLiftR = 0.0f, curBlackLiftG = 0.0f, curBlackLiftB = 0.0f;
+    private static float curSplitShdR = 0.97f, curSplitShdG = 0.99f, curSplitShdB = 1.03f;
+    private static float curSplitHiR = 1.03f, curSplitHiG = 1.01f, curSplitHiB = 0.96f;
+    private static float curVigStr = 0.0f, curGrainStr = 0.0f, curGodRayBoost = 1.0f;
     private static boolean paletteInitialized = false;
     private static boolean warmupActive = false;
     private static long warmupStartMs = 0L;
@@ -384,226 +390,39 @@ public final class VoxelRayRenderer {
 
 
     private static void updateDynamicAtmosphere(ClientLevel level, BlockPos pos, float sunY, float rainLevel, float thunderLevel) {
-        float tintStrength = VoxelRayConfig.CLIENT.dynamicTintIntensity.get().floatValue();
-
-        // 1. Painterly Warm-Sun / Saturated Cool-Shadow art style base biome palette
-        float bLitR = 1.11f, bLitG = 1.07f, bLitB = 0.97f;
-        float bShdR = 0.76f, bShdG = 0.88f, bShdB = 1.14f;
-        float bHazeR = 0.72f, bHazeG = 0.84f, bHazeB = 0.97f;
-
-        String dimNs = level.dimension().location().getNamespace();
-        if ("thebrokenscript".equals(dimNs)) {
-            // Respect The Broken Script custom horror dimensions (keep eerie, dark, neutral atmosphere)
-            bLitR = 0.96f; bLitG = 0.96f; bLitB = 0.98f;
-            bShdR = 0.88f; bShdG = 0.88f; bShdB = 0.92f;
-            bHazeR = 0.04f; bHazeG = 0.04f; bHazeB = 0.06f;
-        } else if (level.dimension().equals(Level.NETHER)) {
-            bLitR = 1.15f; bLitG = 0.86f; bLitB = 0.74f;
-            bShdR = 0.92f; bShdG = 0.78f; bShdB = 0.76f;
-            bHazeR = 0.42f; bHazeG = 0.14f; bHazeB = 0.10f;
-        } else if (level.dimension().equals(Level.END)) {
-            bLitR = 0.96f; bLitG = 0.92f; bLitB = 1.12f;
-            bShdR = 0.84f; bShdG = 0.82f; bShdB = 0.98f;
-            bHazeR = 0.18f; bHazeG = 0.12f; bHazeB = 0.28f;
-        } else {
-            Holder<Biome> bh = level.getBiome(pos);
-            float temp = bh.value().getBaseTemperature();
-            if (temp <= 0.15f || bh.is(BiomeTags.IS_TAIGA)) {
-                // Snowy / Cold / Glacial: crisp sunlit diamond-gold highlights & rich arctic cobalt shadows
-                bLitR = 1.06f; bLitG = 1.08f; bLitB = 1.12f;
-                bShdR = 0.72f; bShdG = 0.86f; bShdB = 1.16f;
-                bHazeR = 0.76f; bHazeG = 0.87f; bHazeB = 0.99f;
-            } else if (temp >= 1.5f || bh.is(BiomeTags.IS_BADLANDS) || bh.is(BiomeTags.IS_SAVANNA)) {
-                // Hot / Desert / Badlands / Savanna: sun-drenched warm amber & rich violet-indigo shadows
-                bLitR = 1.18f; bLitG = 1.09f; bLitB = 0.93f;
-                bShdR = 0.84f; bShdG = 0.80f; bShdB = 1.10f;
-                bHazeR = 0.92f; bHazeG = 0.84f; bHazeB = 0.70f;
-            } else if (bh.is(BiomeTags.IS_JUNGLE) || bh.is(BiomeTags.IS_FOREST)) {
-                // Lush / Jungle / Forest: warm sunlit emerald-gold & rich teal-indigo shadows
-                bLitR = 1.10f; bLitG = 1.11f; bLitB = 0.95f;
-                bShdR = 0.74f; bShdG = 0.92f; bShdB = 1.10f;
-                bHazeR = 0.68f; bHazeG = 0.83f; bHazeB = 0.86f;
-            }
-        }
-
-        boolean isOverhaul = "overhaul".equalsIgnoreCase(VoxelRayConfig.CLIENT.postProcessMode.get());
-        boolean isHorrorFeel = "horror".equalsIgnoreCase(VoxelRayConfig.CLIENT.feelPreset.get());
-        if (isOverhaul && level.dimension().equals(Level.OVERWORLD)) {
-            if (isHorrorFeel) {
-                // Hysteria-inspired cold pale overcast & eerie desaturated mist palette
-                bLitR = 0.94f; bLitG = 0.91f; bLitB = 0.98f;
-                bShdR = 0.72f; bShdG = 0.76f; bShdB = 0.88f;
-                bHazeR = 0.34f; bHazeG = 0.38f; bHazeB = 0.44f;
-            } else {
-                // Complementary-inspired warm golden-amber noon & crisp sky-derived shadow ambient
-                bLitR = 1.16f; bLitG = 1.07f; bLitB = 0.88f;
-                bShdR = 0.74f; bShdG = 0.86f; bShdB = 1.12f;
-                bHazeR = 0.70f; bHazeG = 0.84f; bHazeB = 0.98f;
-            }
-        }
-
-        // 2. Smooth continuous time-of-day modulation (sunrise yellow -> noon -> sunset orange -> night indigo)
-        long dayTick = Math.floorMod(level.getDayTime(), 24000L);
-        float morningDist = (dayTick >= 22400L) ? (24000L - dayTick) : dayTick;
-        float morningW = (dayTick >= 22400L || dayTick <= 2800L)
-                ? Mth.clamp(1.0f - Math.abs(morningDist - 500.0f) / 2300.0f, 0.0f, 1.0f) : 0.0f;
-        float sunsetW = (dayTick >= 11200L && dayTick <= 13600L)
-                ? Mth.clamp(1.0f - Math.abs(dayTick - 12400.0f) / 1200.0f, 0.0f, 1.0f) : 0.0f;
-        float nightW = Mth.clamp((-sunY + 0.05f) * 3.0f, 0.0f, 1.0f);
-
-        float tLitR = bLitR, tLitG = bLitG, tLitB = bLitB;
-        float tShdR = bShdR, tShdG = bShdG, tShdB = bShdB;
-        float tHazeR = bHazeR, tHazeG = bHazeG, tHazeB = bHazeB;
-
-        // Morning golden-yellow tint (applied to lit areas; shadowed areas stay clean)
-        tLitR = Mth.lerp(morningW, tLitR, tLitR * 1.16f);
-        tLitG = Mth.lerp(morningW, tLitG, tLitG * 1.12f);
-        tLitB = Mth.lerp(morningW, tLitB, tLitB * 0.86f);
-        tHazeR = Mth.lerp(morningW, tHazeR, 0.96f);
-        tHazeG = Mth.lerp(morningW, tHazeG, 0.86f);
-        tHazeB = Mth.lerp(morningW, tHazeB, 0.62f);
-
-        // Sunset warm orange tint (applied to lit areas; shadowed areas stay clean)
-        tLitR = Mth.lerp(sunsetW, tLitR, tLitR * 1.24f);
-        tLitG = Mth.lerp(sunsetW, tLitG, tLitG * 0.92f);
-        tLitB = Mth.lerp(sunsetW, tLitB, tLitB * 0.72f);
-        tHazeR = Mth.lerp(sunsetW, tHazeR, 0.94f);
-        tHazeG = Mth.lerp(sunsetW, tHazeG, 0.58f);
-        tHazeB = Mth.lerp(sunsetW, tHazeB, 0.42f);
-
-        // Night cool indigo moonlight
-        tLitR = Mth.lerp(nightW, tLitR, 0.88f);
-        tLitG = Mth.lerp(nightW, tLitG, 0.93f);
-        tLitB = Mth.lerp(nightW, tLitB, 1.08f);
-        tHazeR = Mth.lerp(nightW, tHazeR, 0.09f);
-        tHazeG = Mth.lerp(nightW, tHazeG, 0.12f);
-        tHazeB = Mth.lerp(nightW, tHazeB, 0.22f);
-
-        // 3. Weather modulation (Rain / Thunderstorm overcast slate)
-        float stormW = Mth.clamp(rainLevel * 0.75f + thunderLevel * 0.35f, 0.0f, 1.0f);
-        tLitR = Mth.lerp(stormW, tLitR, 0.91f);
-        tLitG = Mth.lerp(stormW, tLitG, 0.95f);
-        tLitB = Mth.lerp(stormW, tLitB, 1.03f);
-        tHazeR = Mth.lerp(stormW, tHazeR, Mth.lerp(nightW, 0.52f, 0.08f));
-        tHazeG = Mth.lerp(stormW, tHazeG, Mth.lerp(nightW, 0.58f, 0.10f));
-        tHazeB = Mth.lerp(stormW, tHazeB, Mth.lerp(nightW, 0.66f, 0.16f));
-
-        // 4. Real-life cloud upper-side & underside tinting (biome + time-of-day + weather + Feel preset)
-        float underDepth = VoxelRayConfig.CLIENT.cloudUndersideDepth.get().floatValue();
-        // Base upper-side cloud color follows sunlit sky/biome warmth; underside follows cooler ambient shadow
-        float cTopR = Mth.clamp(bLitR * 0.96f, 0.72f, 1.12f);
-        float cTopG = Mth.clamp(bLitG * 0.97f, 0.72f, 1.12f);
-        float cTopB = Mth.clamp(bLitB * 1.02f, 0.72f, 1.12f);
-        float cBotR = Mth.clamp(bShdR * 0.86f, 0.45f, 0.96f);
-        float cBotG = Mth.clamp(bShdG * 0.88f, 0.48f, 0.98f);
-        float cBotB = Mth.clamp(bShdB * 0.92f, 0.56f, 1.05f);
-
-        // Sunrise: warm golden-peach upper side, soft rose-lavender underside
-        cTopR = Mth.lerp(morningW, cTopR, 1.18f);
-        cTopG = Mth.lerp(morningW, cTopG, 0.96f);
-        cTopB = Mth.lerp(morningW, cTopB, 0.76f);
-        cBotR = Mth.lerp(morningW, cBotR, 0.82f);
-        cBotG = Mth.lerp(morningW, cBotG, 0.70f);
-        cBotB = Mth.lerp(morningW, cBotB, 0.82f);
-
-        // Sunset: fiery amber-orange upper side, deep dusk violet-plum underside
-        cTopR = Mth.lerp(sunsetW, cTopR, 1.24f);
-        cTopG = Mth.lerp(sunsetW, cTopG, 0.76f);
-        cTopB = Mth.lerp(sunsetW, cTopB, 0.54f);
-        cBotR = Mth.lerp(sunsetW, cBotR, 0.64f);
-        cBotG = Mth.lerp(sunsetW, cBotG, 0.48f);
-        cBotB = Mth.lerp(sunsetW, cBotB, 0.68f);
-
-        // Night: cool silver-indigo moonlit upper side, deep midnight-slate underside
-        cTopR = Mth.lerp(nightW, cTopR, 0.56f);
-        cTopG = Mth.lerp(nightW, cTopG, 0.64f);
-        cTopB = Mth.lerp(nightW, cTopB, 0.82f);
-        cBotR = Mth.lerp(nightW, cBotR, 0.30f);
-        cBotG = Mth.lerp(nightW, cBotG, 0.35f);
-        cBotB = Mth.lerp(nightW, cBotB, 0.48f);
-
-        // Rain / Storm: moody overcast slate top, dark brooding storm-cloud underside
-        cTopR = Mth.lerp(stormW, cTopR, Mth.lerp(nightW, 0.74f, 0.36f));
-        cTopG = Mth.lerp(stormW, cTopG, Mth.lerp(nightW, 0.78f, 0.40f));
-        cTopB = Mth.lerp(stormW, cTopB, Mth.lerp(nightW, 0.84f, 0.46f));
-        cBotR = Mth.lerp(stormW, cBotR, Mth.lerp(nightW, 0.44f, 0.20f));
-        cBotG = Mth.lerp(stormW, cBotG, Mth.lerp(nightW, 0.48f, 0.23f));
-        cBotB = Mth.lerp(stormW, cBotB, Mth.lerp(nightW, 0.55f, 0.28f));
-
-        // 5. Feel preset atmosphere & cloud mood overrides
-        String feel = VoxelRayConfig.CLIENT.feelPreset.get().toLowerCase();
-        switch (feel) {
-            case "horror" -> {
-                // Dark, foggy, cold-overcast horror atmosphere
-                tLitR = Mth.lerp(0.75f, tLitR, 0.84f);
-                tLitG = Mth.lerp(0.75f, tLitG, 0.88f);
-                tLitB = Mth.lerp(0.75f, tLitB, 0.92f);
-                tShdR = 0.60f; tShdG = 0.68f; tShdB = 0.76f;
-                tHazeR = Mth.lerp(nightW, 0.19f, 0.03f);
-                tHazeG = Mth.lerp(nightW, 0.22f, 0.04f);
-                tHazeB = Mth.lerp(nightW, 0.24f, 0.05f);
-                cTopR = Mth.lerp(nightW, 0.66f, 0.32f);
-                cTopG = Mth.lerp(nightW, 0.70f, 0.35f);
-                cTopB = Mth.lerp(nightW, 0.74f, 0.39f);
-                cBotR = Mth.lerp(nightW, 0.32f, 0.14f);
-                cBotG = Mth.lerp(nightW, 0.36f, 0.16f);
-                cBotB = Mth.lerp(nightW, 0.40f, 0.19f);
-            }
-            case "realistic" -> {
-                cTopR = Mth.lerp(0.35f, cTopR, 1.0f);
-                cTopG = Mth.lerp(0.35f, cTopG, 1.0f);
-                cTopB = Mth.lerp(0.35f, cTopB, 1.0f);
-            }
-            case "vibrant" -> {
-                cTopR *= 1.05f; cTopG *= 1.03f; cTopB *= 0.98f;
-                cBotR *= 0.92f; cBotG *= 0.96f; cBotB *= 1.08f;
-            }
-            case "cinematic" -> {
-                cTopR *= 1.06f; cTopG *= 1.00f; cTopB *= 0.92f;
-                cBotR *= 0.84f; cBotG *= 0.90f; cBotB *= 1.02f;
-            }
-            case "dreamy" -> {
-                cTopR = Mth.lerp(0.30f, cTopR, 1.12f);
-                cTopG = Mth.lerp(0.30f, cTopG, 1.04f);
-                cTopB = Mth.lerp(0.30f, cTopB, 1.08f);
-                cBotR = Mth.lerp(0.35f, cBotR, 0.92f);
-                cBotG = Mth.lerp(0.35f, cBotG, 0.88f);
-                cBotB = Mth.lerp(0.35f, cBotB, 1.04f);
-            }
-            default -> {
-                // original / custom use pure biome+time+weather palette
-            }
-        }
-
-        // Apply user underside depth control (0.0 = uniform top tint, 1.0 = deep underside contrast)
-        cBotR = Mth.lerp(underDepth, cTopR, cBotR);
-        cBotG = Mth.lerp(underDepth, cTopG, cBotG);
-        cBotB = Mth.lerp(underDepth, cTopB, cBotB);
-
-        // Scale dynamic tint deviation by user intensity slider
-        tLitR = Mth.lerp(tintStrength, 1.0f, tLitR);
-        tLitG = Mth.lerp(tintStrength, 1.0f, tLitG);
-        tLitB = Mth.lerp(tintStrength, 1.0f, tLitB);
-        tShdR = Mth.lerp(tintStrength, 1.0f, tShdR);
-        tShdG = Mth.lerp(tintStrength, 1.0f, tShdG);
-        tShdB = Mth.lerp(tintStrength, 1.0f, tShdB);
-
-        float alpha = paletteInitialized ? 0.04f : 1.0f;
-        curLitR = Mth.lerp(alpha, curLitR, tLitR);
-        curLitG = Mth.lerp(alpha, curLitG, tLitG);
-        curLitB = Mth.lerp(alpha, curLitB, tLitB);
-        curShdR = Mth.lerp(alpha, curShdR, tShdR);
-        curShdG = Mth.lerp(alpha, curShdG, tShdG);
-        curShdB = Mth.lerp(alpha, curShdB, tShdB);
-        curHazeR = Mth.lerp(alpha, curHazeR, tHazeR);
-        curHazeG = Mth.lerp(alpha, curHazeG, tHazeG);
-        curHazeB = Mth.lerp(alpha, curHazeB, tHazeB);
-        curCloudTopR = Mth.lerp(alpha, curCloudTopR, cTopR);
-        curCloudTopG = Mth.lerp(alpha, curCloudTopG, cTopG);
-        curCloudTopB = Mth.lerp(alpha, curCloudTopB, cTopB);
-        curCloudBotR = Mth.lerp(alpha, curCloudBotR, cBotR);
-        curCloudBotG = Mth.lerp(alpha, curCloudBotG, cBotG);
-        curCloudBotB = Mth.lerp(alpha, curCloudBotB, cBotB);
+        AtmosphereLayeredEngine.resolve(level, pos, sunY, rainLevel, thunderLevel, LAYERED_ATMO);
+        float alpha = paletteInitialized ? 0.05f : 1.0f;
+        curLitR = Mth.lerp(alpha, curLitR, LAYERED_ATMO.litR);
+        curLitG = Mth.lerp(alpha, curLitG, LAYERED_ATMO.litG);
+        curLitB = Mth.lerp(alpha, curLitB, LAYERED_ATMO.litB);
+        curShdR = Mth.lerp(alpha, curShdR, LAYERED_ATMO.shdR);
+        curShdG = Mth.lerp(alpha, curShdG, LAYERED_ATMO.shdG);
+        curShdB = Mth.lerp(alpha, curShdB, LAYERED_ATMO.shdB);
+        curHazeR = Mth.lerp(alpha, curHazeR, LAYERED_ATMO.hazeR);
+        curHazeG = Mth.lerp(alpha, curHazeG, LAYERED_ATMO.hazeG);
+        curHazeB = Mth.lerp(alpha, curHazeB, LAYERED_ATMO.hazeB);
+        curCloudTopR = Mth.lerp(alpha, curCloudTopR, LAYERED_ATMO.cloudTopR);
+        curCloudTopG = Mth.lerp(alpha, curCloudTopG, LAYERED_ATMO.cloudTopG);
+        curCloudTopB = Mth.lerp(alpha, curCloudTopB, LAYERED_ATMO.cloudTopB);
+        curCloudBotR = Mth.lerp(alpha, curCloudBotR, LAYERED_ATMO.cloudBotR);
+        curCloudBotG = Mth.lerp(alpha, curCloudBotG, LAYERED_ATMO.cloudBotG);
+        curCloudBotB = Mth.lerp(alpha, curCloudBotB, LAYERED_ATMO.cloudBotB);
+        curSunlightStrength = Mth.lerp(alpha, curSunlightStrength, LAYERED_ATMO.sunlightStrength);
+        curFogStartFrac = Mth.lerp(alpha, curFogStartFrac, LAYERED_ATMO.fogStartFrac);
+        curFogDensity = Mth.lerp(alpha, curFogDensity, LAYERED_ATMO.fogDensity);
+        curFogBloom = Mth.lerp(alpha, curFogBloom, LAYERED_ATMO.fogBloom);
+        curBlackLiftR = Mth.lerp(alpha, curBlackLiftR, LAYERED_ATMO.blackLiftR);
+        curBlackLiftG = Mth.lerp(alpha, curBlackLiftG, LAYERED_ATMO.blackLiftG);
+        curBlackLiftB = Mth.lerp(alpha, curBlackLiftB, LAYERED_ATMO.blackLiftB);
+        curSplitShdR = Mth.lerp(alpha, curSplitShdR, LAYERED_ATMO.splitShdR);
+        curSplitShdG = Mth.lerp(alpha, curSplitShdG, LAYERED_ATMO.splitShdG);
+        curSplitShdB = Mth.lerp(alpha, curSplitShdB, LAYERED_ATMO.splitShdB);
+        curSplitHiR = Mth.lerp(alpha, curSplitHiR, LAYERED_ATMO.splitHiR);
+        curSplitHiG = Mth.lerp(alpha, curSplitHiG, LAYERED_ATMO.splitHiG);
+        curSplitHiB = Mth.lerp(alpha, curSplitHiB, LAYERED_ATMO.splitHiB);
+        curVigStr = Mth.lerp(alpha, curVigStr, LAYERED_ATMO.vigStrength);
+        curGrainStr = Mth.lerp(alpha, curGrainStr, LAYERED_ATMO.grainStrength);
+        curGodRayBoost = Mth.lerp(alpha, curGodRayBoost, LAYERED_ATMO.godRayBoost);
         paletteInitialized = true;
     }
 
@@ -1169,6 +988,16 @@ public final class VoxelRayRenderer {
                 VoxelRayConfig.CLIENT.enableEmissiveGlow.get() ? 1 : 0);
         GL20.glUniform1i(GL20.glGetUniformLocation(compProg, "u_EnableAtmoHaze"),
                 VoxelRayConfig.CLIENT.enableAtmoHaze.get() ? 1 : 0);
+        GL20.glUniform1i(GL20.glGetUniformLocation(compProg, "u_EnableVolumetricFog"),
+                VoxelRayConfig.CLIENT.enableVolumetricFog.get() ? 1 : 0);
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            FloatBuffer matBuf = stack.mallocFloat(16);
+            invProjView.get(matBuf);
+            GL20.glUniformMatrix4fv(GL20.glGetUniformLocation(compProg, "u_InvProjView"), false, matBuf);
+        }
+        GL20.glUniform3f(GL20.glGetUniformLocation(compProg, "u_CameraPos"),
+                (float) camPos.x, (float) camPos.y, (float) camPos.z);
+        GL20.glUniform3f(GL20.glGetUniformLocation(compProg, "u_SunDir"), sunDirX, sunDirY, sunDirZ);
         GL20.glUniform1i(GL20.glGetUniformLocation(compProg, "u_EnableWetSheen"),
                 VoxelRayConfig.CLIENT.enableWetSheen.get() ? 1 : 0);
         GL20.glUniform1i(GL20.glGetUniformLocation(compProg, "u_EnableSubtleDof"),
@@ -1181,6 +1010,18 @@ public final class VoxelRayRenderer {
                 "overhaul".equalsIgnoreCase(VoxelRayConfig.CLIENT.postProcessMode.get()) ? 1 : 0);
         GL20.glUniform1i(GL20.glGetUniformLocation(compProg, "u_IsHorrorFeel"),
                 "horror".equalsIgnoreCase(VoxelRayConfig.CLIENT.feelPreset.get()) ? 1 : 0);
+        GL20.glUniform1i(GL20.glGetUniformLocation(compProg, "u_EnableAdvPost"),
+                VoxelRayConfig.CLIENT.enableAdvancedPostProcess.get() ? 1 : 0);
+        GL20.glUniform1f(GL20.glGetUniformLocation(compProg, "u_SunlightStrength"), curSunlightStrength);
+        GL20.glUniform1f(GL20.glGetUniformLocation(compProg, "u_FogStartFrac"), curFogStartFrac);
+        GL20.glUniform1f(GL20.glGetUniformLocation(compProg, "u_FogDensity"), curFogDensity);
+        GL20.glUniform1f(GL20.glGetUniformLocation(compProg, "u_FogBloom"), curFogBloom);
+        GL20.glUniform3f(GL20.glGetUniformLocation(compProg, "u_BlackLift"), curBlackLiftR, curBlackLiftG, curBlackLiftB);
+        GL20.glUniform3f(GL20.glGetUniformLocation(compProg, "u_SplitShadow"), curSplitShdR, curSplitShdG, curSplitShdB);
+        GL20.glUniform3f(GL20.glGetUniformLocation(compProg, "u_SplitHighlight"), curSplitHiR, curSplitHiG, curSplitHiB);
+        GL20.glUniform1f(GL20.glGetUniformLocation(compProg, "u_VigStrength"), curVigStr);
+        GL20.glUniform1f(GL20.glGetUniformLocation(compProg, "u_GrainStrength"), curGrainStr);
+        GL20.glUniform1f(GL20.glGetUniformLocation(compProg, "u_GodRayBoost"), curGodRayBoost);
         GL20.glUniform1i(GL20.glGetUniformLocation(compProg, "u_DebugOverlayMode"),
                 (debugVoxelOn || rayLockActive) ? 1 : 0);
 

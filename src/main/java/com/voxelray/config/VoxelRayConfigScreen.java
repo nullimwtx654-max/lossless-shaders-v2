@@ -392,6 +392,30 @@ public final class VoxelRayConfigScreen extends Screen {
                                         : "Original Lossless Shaders post-processing, fog, godrays & ACES grading.";
                             }),
                     "Switch between Original post-processing and Overhaul (Complementary-inspired for non-horror, Hysteria-inspired for horror).");
+            addDescribed(CycleButton.onOffBuilder(VoxelRayConfig.CLIENT.enableVolumetricFog.get())
+                    .create(rightX, y, colW, btnH,
+                            Component.literal("Vol Fog"),
+                            (btn, val) -> {
+                                VoxelRayConfig.CLIENT.enableVolumetricFog.set(val);
+                                markCustomGraphics();
+                                lastTappedDesc = val
+                                        ? "Advanced Volumetric Fog ON: 3D drifting mist wisps, height fog & Mie sun shafts."
+                                        : "Advanced Volumetric Fog OFF: lightweight exponential distance haze.";
+                            }),
+                    "Advanced Volumetric Fog: world-space 3D rolling mist, height-stratified ground fog & Mie scattering (works with all presets & Horror).");
+            y += step;
+
+            addDescribed(CycleButton.onOffBuilder(VoxelRayConfig.CLIENT.enableAdvancedPostProcess.get())
+                    .create(leftX, y, colW * 2 + gap, btnH,
+                            Component.literal("Adv Post-Processing"),
+                            (btn, val) -> {
+                                VoxelRayConfig.CLIENT.enableAdvancedPostProcess.set(val);
+                                markCustomGraphics();
+                                lastTappedDesc = val
+                                        ? "Advanced Post-Processing ON: Ultra biome-edge blending, rain/thunder sunlight strength, split-toning & filmic grade."
+                                        : "Advanced Post-Processing OFF: lightweight standard shading & basic ACES.";
+                            }),
+                    "Toggle Advanced Ultra Post-Processing (spatial biome-edge blending, rain/thunder sunlight strength, split-toning, black lift & filmic curves).");
 
         } else if (activeTab == 2) {
             // LOOK / FEEL & CUSTOM FEEL ADVANCED TAB

@@ -53,6 +53,8 @@ public final class VoxelRayConfig {
                 CLIENT.enableBloom.set(false);
                 CLIENT.enableEmissiveGlow.set(false);
                 CLIENT.enableAtmoHaze.set(false);
+                CLIENT.enableVolumetricFog.set(false);
+                CLIENT.enableAdvancedPostProcess.set(false);
                 CLIENT.enableWetSheen.set(false);
                 CLIENT.enableSubtleDof.set(false);
                 CLIENT.enableVignette.set(false);
@@ -89,6 +91,8 @@ public final class VoxelRayConfig {
                 CLIENT.enableBloom.set(false);
                 CLIENT.enableEmissiveGlow.set(true);
                 CLIENT.enableAtmoHaze.set(true);
+                CLIENT.enableVolumetricFog.set(true);
+                CLIENT.enableAdvancedPostProcess.set(true);
                 CLIENT.enableWetSheen.set(true);
                 CLIENT.enableSubtleDof.set(false);
                 CLIENT.enableVignette.set(false);
@@ -125,6 +129,8 @@ public final class VoxelRayConfig {
                 CLIENT.enableBloom.set(true);
                 CLIENT.enableEmissiveGlow.set(true);
                 CLIENT.enableAtmoHaze.set(true);
+                CLIENT.enableVolumetricFog.set(true);
+                CLIENT.enableAdvancedPostProcess.set(true);
                 CLIENT.enableWetSheen.set(true);
                 CLIENT.enableSubtleDof.set(false);
                 CLIENT.enableVignette.set(false);
@@ -164,6 +170,8 @@ public final class VoxelRayConfig {
                 CLIENT.enableBloom.set(true);
                 CLIENT.enableEmissiveGlow.set(true);
                 CLIENT.enableAtmoHaze.set(true);
+                CLIENT.enableVolumetricFog.set(true);
+                CLIENT.enableAdvancedPostProcess.set(true);
                 CLIENT.enableWetSheen.set(true);
                 CLIENT.enableSubtleDof.set(true);
                 CLIENT.enableVignette.set(true);
@@ -240,24 +248,26 @@ public final class VoxelRayConfig {
                 CLIENT.fogDistanceChunks.set(8);
             }
             case "horror" -> {
-                // Dark, foggy, cold-overcast atmospheric horror preset
+                // Atmospheric Hysteria/Silent-Hill-inspired Horror: lifted misty blacks, luminous creeping fog, filmic grade
                 CLIENT.feelPreset.set("horror");
-                CLIENT.shadowStrength.set(0.72);
-                CLIENT.shadowSaturation.set(0.88);
-                CLIENT.dynamicTintIntensity.set(1.05);
-                CLIENT.ambientBrightness.set(0.72);
-                CLIENT.sunlitBrightness.set(0.88);
-                CLIENT.exposure.set(0.86);
-                CLIENT.contrast.set(1.30);
-                CLIENT.saturation.set(0.50);
-                CLIENT.vibrance.set(0.00);
-                CLIENT.colorWarmth.set(-0.26);
-                CLIENT.cloudTintStrength.set(1.15);
-                CLIENT.cloudUndersideDepth.set(0.80);
+                CLIENT.shadowStrength.set(0.64);
+                CLIENT.shadowSaturation.set(0.92);
+                CLIENT.dynamicTintIntensity.set(0.95);
+                CLIENT.ambientBrightness.set(0.78);
+                CLIENT.sunlitBrightness.set(0.98);
+                CLIENT.exposure.set(0.88);
+                CLIENT.contrast.set(1.10);
+                CLIENT.saturation.set(0.68);
+                CLIENT.vibrance.set(0.06);
+                CLIENT.colorWarmth.set(-0.10);
+                CLIENT.cloudTintStrength.set(1.05);
+                CLIENT.cloudUndersideDepth.set(0.72);
                 CLIENT.enableDistanceFog.set(true);
-                CLIENT.fogDistanceChunks.set(4);
+                CLIENT.fogDistanceChunks.set(5);
                 CLIENT.enableAtmoHaze.set(true);
-                CLIENT.enableBloom.set(false);
+                CLIENT.enableVolumetricFog.set(true);
+                CLIENT.enableAdvancedPostProcess.set(true);
+                CLIENT.enableBloom.set(true);
                 CLIENT.enableEmissiveGlow.set(true);
                 CLIENT.enableVignette.set(true);
                 CLIENT.enableAcesTonemap.set(true);
@@ -323,6 +333,8 @@ public final class VoxelRayConfig {
                 CLIENT.enableGodRays.set(true);
                 CLIENT.enableBloom.set(true);
                 CLIENT.enableAtmoHaze.set(true);
+                CLIENT.enableVolumetricFog.set(true);
+                CLIENT.enableAdvancedPostProcess.set(true);
                 CLIENT.enableVignette.set(false);
                 CLIENT.enableAcesTonemap.set(true);
                 CLIENT.enableSubtleDof.set(false);
@@ -394,6 +406,8 @@ public final class VoxelRayConfig {
         public final ModConfigSpec.BooleanValue enableDistanceFog;
         public final ModConfigSpec.IntValue fogDistanceChunks;
         public final ModConfigSpec.BooleanValue enableAtmoHaze;
+        public final ModConfigSpec.BooleanValue enableVolumetricFog;
+        public final ModConfigSpec.BooleanValue enableAdvancedPostProcess;
         public final ModConfigSpec.BooleanValue enableWetSheen;
         public final ModConfigSpec.BooleanValue enableSubtleDof;
         public final ModConfigSpec.BooleanValue enableVignette;
@@ -512,6 +526,12 @@ public final class VoxelRayConfig {
             fogDistanceChunks = builder
                     .comment("Distance in chunks where native distance fog reaches full blend (default 7 chunks).")
                     .defineInRange("fogDistanceChunks", 7, 3, 16);
+            enableAdvancedPostProcess = builder
+                    .comment("Advanced Ultra Post-Processing toggle: enables spatial biome-edge blending, layered sunlight strength, split-toning, black lift, and filmic grading.")
+                    .define("enableAdvancedPostProcess", true);
+            enableVolumetricFog = builder
+                    .comment("Advanced volumetric fog: world-space drifting 3D mist wisps, height-stratified ground fog, and Mie sun/moon scattering for all presets and Horror.")
+                    .define("enableVolumetricFog", true);
             enableAtmoHaze = builder
                     .comment("Dynamic biome/weather/time atmospheric distance haze.")
                     .define("enableAtmoHaze", true);
