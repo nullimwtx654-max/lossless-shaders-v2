@@ -116,7 +116,7 @@ public final class VoxelRayRenderer {
         }
         Integer loc = map.get(name);
         if (loc == null) {
-            loc = uLoc(prog, name);
+            loc = GL20.glGetUniformLocation(prog, name);
             map.put(name, loc);
         }
         return loc;
