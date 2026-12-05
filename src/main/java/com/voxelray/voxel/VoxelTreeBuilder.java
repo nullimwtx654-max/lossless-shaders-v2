@@ -167,9 +167,10 @@ public final class VoxelTreeBuilder {
             gpuDirty = true;
         }
 
-        // Build up to 48 unbuilt sections per tick (160 / 6ms during initial world-load warmup)
-        int maxPerTick = warmupBoost ? 160 : 48;
-        long budgetNs = warmupBoost ? 6_000_000L : TICK_BUILD_BUDGET_NS;
+        if (uploadCooldownTicks > 0) uploadCooldownTicks--;
+        // Ultra-smooth chunk streaming: 0.55ms / 12 sections/tick during gameplay so new chunks never stutter
+        int maxPerTick = warmupBoost ? 180 : 12;
+        long budgetNs = warmupBoost ? 7_000_000L : 550_000L;
         int builtThisTick = 0;
         long deadlineNs = System.nanoTime() + budgetNs;
         int minCx = originChunkX - chunkRadius;
@@ -230,7 +231,7 @@ public final class VoxelTreeBuilder {
         final int hSpan = 5;
         final int vSpan = 5;
         final int total = hSpan * hSpan * vSpan;
-        for (int k = 0; k < 6; k++) {
+        for (int k = 0; k < 2; k++) {
             int slot = liveRefreshCursor % total;
             liveRefreshCursor = (liveRefreshCursor + 1) % total;
             int dx = (slot % hSpan) - 2;
@@ -472,6 +473,9 @@ public final class VoxelTreeBuilder {
         if (!gpuDirty || sectionCoarse.length == 0) {
             return glTextureId;
         }
+        if (!urgentGpuDirty && uploadCooldownTicks > 0) {
+            return glTextureId;
+        }
 
         int totalSections = sectionCoarse.length;
         int totalEntries = totalSections;
@@ -571,6 +575,8 @@ public final class VoxelTreeBuilder {
             GL13.glActiveTexture(prevActiveTex);
         }
         gpuDirty = false;
+        urgentGpuDirty = false;
+        uploadCooldownTicks = 4;
         return glTextureId;
     }
 

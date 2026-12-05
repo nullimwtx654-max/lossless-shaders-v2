@@ -1805,6 +1805,7 @@ public final class VoxelRayShaderProgram {
             uniform int u_IsHorrorFeel;
             uniform int u_EnableAdvPost;
             uniform float u_SunlightStrength;
+            uniform int u_WarmupBlur;
             uniform float u_FogStartFrac;
             uniform float u_FogDensity;
             uniform float u_FogBloom;
@@ -1949,13 +1950,16 @@ public final class VoxelRayShaderProgram {
                         }
                     }
 
-                    // Soften sand & sandstone saturation by 25% normally so warm tinting never makes sand look neon/weird
+                    // Soften bright Sand, Sandstone, Red Sand, and Badlands Terracotta so deserts never blow out or over-sharpen
                     float rawLuma = dot(color, vec3(0.2126, 0.7152, 0.0722));
-                    float sandWarmOrder = smoothstep(0.0, 0.035, color.r - color.g) * smoothstep(0.05, 0.14, color.g - color.b);
-                    float sandNotRed = 1.0 - smoothstep(0.14, 0.24, color.r - color.g);
-                    float sandBright = smoothstep(0.54, 0.66, rawLuma);
-                    float sandMask = sandWarmOrder * sandNotRed * sandBright;
-                    color = mix(color, mix(vec3(rawLuma), color, 0.75), sandMask);
+                    float sandWarmOrder = smoothstep(-0.01, 0.035, color.r - color.g) * smoothstep(0.04, 0.13, color.g - color.b);
+                    float sandBright = smoothstep(0.46, 0.64, rawLuma);
+                    float badlandsWarm = smoothstep(0.06, 0.18, color.r - color.g) * smoothstep(0.05, 0.16, color.r - color.b) * smoothstep(0.30, 0.56, rawLuma);
+                    float sandMask = clamp(max(sandWarmOrder * sandBright, badlandsWarm * 0.85), 0.0, 1.0);
+                    // Gentle glare shoulder + chroma softening on sunlit desert/badlands blocks
+                    vec3 softSand = mix(vec3(rawLuma), color, 0.72);
+                    float glareRoll = mix(1.0, 0.85, smoothstep(0.56, 0.88, rawLuma));
+                    color = mix(color, softSand * glareRoll, sandMask);
 
                     // Saturated Painterly Warm-Sun / Rich-Shadow art style:
                     // Boost shadow chroma using u_ShadowSaturation so shaded areas stay vivid instead of grey
@@ -2009,7 +2013,7 @@ public final class VoxelRayShaderProgram {
                             float hi = smoothstep(0.42, 0.92, lum);
                             bAcc += sc * (hi * tapLit);
                         }
-                        float litBloomGate = mix(0.25, 1.0, litMask) * u_DayFactor * (1.0 - u_RainLevel * 0.65);
+                        float litBloomGate = mix(0.25, 1.0, litMask) * u_DayFactor * (1.0 - u_RainLevel * 0.65) * (1.0 - sandMask * 0.65);
                         color += (bAcc * 0.25) * u_DynamicLitTint * (0.24 * litBloomGate);
                     }
 
@@ -2293,6 +2297,20 @@ public final class VoxelRayShaderProgram {
                                 : (centerMask.a > 0.55) ? vec3(1.0, 0.35, 0.85)
                                 : vec3(0.10, 0.75, 0.45);
                     color = mix(color, voxCol, (centerMask.a > 0.80) ? 0.72 : 0.32);
+                }
+
+                if (u_WarmupBlur == 1) {
+                    vec2 bOff = u_ScreenTexelSize * 5.0;
+                    vec3 blurAcc = color * 0.20
+                        + texture(u_SceneColor, clamp(vUv + vec2( bOff.x,  0.0), vec2(0.001), vec2(0.999))).rgb * 0.12
+                        + texture(u_SceneColor, clamp(vUv + vec2(-bOff.x,  0.0), vec2(0.001), vec2(0.999))).rgb * 0.12
+                        + texture(u_SceneColor, clamp(vUv + vec2( 0.0,  bOff.y), vec2(0.001), vec2(0.999))).rgb * 0.12
+                        + texture(u_SceneColor, clamp(vUv + vec2( 0.0, -bOff.y), vec2(0.001), vec2(0.999))).rgb * 0.12
+                        + texture(u_SceneColor, clamp(vUv + bOff * 1.6, vec2(0.001), vec2(0.999))).rgb * 0.08
+                        + texture(u_SceneColor, clamp(vUv - bOff * 1.6, vec2(0.001), vec2(0.999))).rgb * 0.08
+                        + texture(u_SceneColor, clamp(vUv + vec2( bOff.x, -bOff.y) * 1.6, vec2(0.001), vec2(0.999))).rgb * 0.08
+                        + texture(u_SceneColor, clamp(vUv + vec2(-bOff.x,  bOff.y) * 1.6, vec2(0.001), vec2(0.999))).rgb * 0.08;
+                    color = mix(blurAcc, vec3(0.07, 0.16, 0.30), 0.42);
                 }
 
                 fragColor = vec4(clamp(color, 0.0, 1.0), scene.a);

@@ -59,6 +59,8 @@ public final class AtmosphereLayeredEngine {
             0.08f, 0.08f, 0.08f, 0.08f
     };
 
+    private static final ResolvedAtmosphere SCRATCH = new ResolvedAtmosphere();
+
     private AtmosphereLayeredEngine() {}
 
     private static BiomeKind classifyBiome(ClientLevel level, BlockPos pos) {
@@ -108,10 +110,9 @@ public final class AtmosphereLayeredEngine {
 
         // Weighted blend across all 5 spatial biome samples
         zero(out);
-        ResolvedAtmosphere tmp = new ResolvedAtmosphere();
         for (int i = 0; i < kinds.length; i++) {
-            resolveForSingleBiome(level, kinds[i], sunY, rainLevel, thunderLevel, tmp);
-            accumulate(out, tmp, SPATIAL_WEIGHTS[i]);
+            resolveForSingleBiome(level, kinds[i], sunY, rainLevel, thunderLevel, SCRATCH);
+            accumulate(out, SCRATCH, SPATIAL_WEIGHTS[i]);
         }
     }
 
@@ -211,11 +212,12 @@ public final class AtmosphereLayeredEngine {
                 sunStrength = 1.06f; // Crisp alpine snow bounce
             }
             case DESERT -> {
-                litR = 1.08f; litG = 1.04f; litB = 0.94f;
-                shdR = 0.84f; shdG = 0.82f; shdB = 1.06f;
-                hazeR = 0.90f; hazeG = 0.83f; hazeB = 0.70f;
-                fogStart = 0.66f; fogDens = 0.22f; fogBloom = 0.10f;
-                sunStrength = 1.14f; // Strong arid sunlight
+                // Softened Desert & Badlands palette so bright sand/terracotta never clips or over-sharpens
+                litR = 1.01f; litG = 0.99f; litB = 0.96f;
+                shdR = 0.85f; shdG = 0.84f; shdB = 1.02f;
+                hazeR = 0.86f; hazeG = 0.80f; hazeB = 0.70f;
+                fogStart = 0.64f; fogDens = 0.22f; fogBloom = 0.08f;
+                sunStrength = 0.92f;
             }
             case JUNGLE -> {
                 litR = 1.04f; litG = 1.06f; litB = 0.96f;
