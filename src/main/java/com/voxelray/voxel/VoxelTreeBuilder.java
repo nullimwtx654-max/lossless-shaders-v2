@@ -85,6 +85,8 @@ public final class VoxelTreeBuilder {
     private ByteBuffer uploadBuf = null;
     private int uploadBufCapacity = 0;
     private boolean gpuDirty = true;
+    private boolean urgentGpuDirty = false;
+    private int uploadCooldownTicks = 0;
     private int liveRefreshCursor = 0;
 
     private static byte getStateFlags(BlockState state) {
