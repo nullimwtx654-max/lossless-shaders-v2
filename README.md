@@ -22,21 +22,18 @@ Test builds of Lossless Shaders: standalone native 1/9th-resolution, 64-tree ray
 
 This repo is the **test** line — the newest, least-tested work. For stable use `LosslessShaders-neoforge`; for the beta line use `LosslessShaders-neoforge-beta`.
 
-Current test version: **2.0.1** — Composite feedback-free full-res depth, expanded config ranges, fog tuning.
+Current test version: **2.0.2** — Exact 3D radial distance, softer depth blending, fog clamp relaxed.
 
-## What's new in 2.0.1
+## What's new in 2.0.2
 
-- **VoxelRayRenderer**: Added `compositeOutFbo` for feedback-free full-res `u_SceneDepth` sampling (fixes depth read-after-write)
-- **VoxelRayShaderProgram**: New `u_SceneDepth` uniform; shadow encoding uses `encDist` (sqrt-scaled) instead of raw depth; fog rendering preserves full-res fog on surfaces; horror/normal march starts adjusted
-- **VoxelRayConfig**: `shadowGradientNearPixels` default 7→4; `downscaleFactor` range 1–8 (was 1–4); `shadowGradientChunks` range 1–12 (was 1–8); `shadowGradientFarPixels` min 0 (razor sharp)
-- **VoxelRayConfigScreen**: Updated UI for new ranges (ray grid 1,2,3,4,5,6,8; near 1–32 px; far 0–12 px; grad distance 1–12 chunks)
-- **AtmosphereLayeredEngine**: Fog start/density/bloom re-tuned across biomes/weathers (higher fogStart floors, softer density, storm/stormy blends adjusted)
+- **VoxelRayShaderProgram**: Exact 3D radial distance via `u_InvProjView` (identical to RAY_SHADOW_FRAG across full FOV); depth-blend weights softened (exp 95→42); best depth-matched tap tracking with fallback; fog span min 10 (was 12); horror/normal march starts relaxed (horror 8→10, normal 12→18)
+- **AtmosphereLayeredEngine**: Fog clamp relaxed to 0.15–0.85 (was 0.22–0.88); fogStart lowered across biomes/weathers (e.g., clear 0.42→0.30, storm 0.34→0.24); density/bloom adjusted accordingly
 
 ## Install
 
 1. Install **NeoForge 21.1.248** for Minecraft **1.21.1**.
 2. (Optional but recommended) Install **Sodium** for 1.21.1.
-3. Put the **Lossless Shaders 2.0.1** JAR in your `mods` folder.
+3. Put the **Lossless Shaders 2.0.2** JAR in your `mods` folder.
 4. Launch and tune in **Options → Lossless Shaders**.
 
 ## Build from source
@@ -56,6 +53,10 @@ MIT.
 ---
 
 # Changelog
+
+## v2.0.2 (2025-12-07) — "Exact Radial Distance / Softer Blending"
+- **VoxelRayShaderProgram**: Exact 3D radial distance via `u_InvProjView` (matches RAY_SHADOW_FRAG across full FOV); depth-blend weights softened (exp 95→42); best depth-matched tap tracking with `bestDd`/`bestShadow`/`bestSurf` fallback; fog span min 10 (was 12); horror/normal march starts relaxed (horror: 8, normal: 12)
+- **AtmosphereLayeredEngine**: Fog clamp relaxed to 0.15–0.85 (was 0.22–0.88); `fogStart` lowered across all biomes/weathers (clear 0.30, storm 0.24, etc.); density/bloom rebalanced
 
 ## v2.0.1 (2025-12-06) — "Composite Feedback-Free Depth"
 - **VoxelRayRenderer**: Added `compositeOutFbo` for feedback-free full-res `u_SceneDepth` sampling

@@ -1864,8 +1864,11 @@ public final class VoxelRayShaderProgram {
                 bool isSkyOrHand = (rawDepth >= 0.9999 || rawDepth < 0.08);
                 vec3 color = scene.rgb;
 
-                float zNdc = rawDepth * 2.0 - 1.0;
-                float linDist = (2.0 * 0.05 * u_FarPlane) / max(u_FarPlane + 0.05 - zNdc * (u_FarPlane - 0.05), 1e-4);
+                // Exact 3D radial distance from u_InvProjView (100% identical to RAY_SHADOW_FRAG across full FOV!)
+                vec4 ndcC = vec4(vUv * 2.0 - 1.0, rawDepth * 2.0 - 1.0, 1.0);
+                vec4 wRelC = u_InvProjView * ndcC;
+                vec3 relPosC = wRelC.xyz / max(abs(wRelC.w), 1e-5);
+                float linDist = isSkyOrHand ? u_FarPlane : length(relPosC);
                 float centerEncDist = clamp(sqrt(max(linDist, 0.0) / 160.0), 0.0, 1.0);
                 bool isCloud = (!isSkyOrHand && centerMask.g > 0.20 && centerMask.g < 0.45 && abs(centerEncDist - centerMask.b) < 0.08);
                 bool isTerrain = (!isSkyOrHand && !isCloud);
@@ -1899,35 +1902,47 @@ public final class VoxelRayShaderProgram {
                     float sumSurf = 0.0;
                     float depthDiffSum = 0.0;
                     vec4 bilatW = vec4(0.0);
+                    float bestDd = 999.0;
+                    float bestShadow = 1.0;
+                    float bestSurf = 1.0;
                     // Include depth-matched center tap so thin leaves/grass never pick up background shadow blocks
                     if (centerMask.g > 0.5) {
                         float cdd = abs(centerEncDist - centerMask.b);
-                        float cw0 = exp(-cdd * 95.0);
+                        float cw0 = exp(-cdd * 42.0);
                         sumS += centerMask.r * cw0;
                         sumSurf += centerMask.g * cw0;
                         sumW += cw0;
+                        bestDd = cdd;
+                        bestShadow = centerMask.r;
+                        bestSurf = centerMask.g;
                     }
                     for (int i = 0; i < 4; i++) {
                         vec2 suv = clamp(vUv + offsets[i] * u_ShadowTexelSize, vec2(0.001), vec2(0.999));
                         vec4 m = texture(u_ShadowMask, suv);
                         if (m.g <= 0.5) continue;
                         float dd = centerEncDist - m.b;
-                        if (dd > 0.005 && dd < 0.026 && m.g > 0.85) {
-                            depthDiffSum += (dd - 0.005);
+                        float add = abs(dd);
+                        if (dd > 0.006 && dd < 0.028 && m.g > 0.85) {
+                            depthDiffSum += (dd - 0.006);
                         }
-                        float w = exp(-abs(dd) * 95.0);
+                        float w = exp(-add * 42.0);
                         bilatW[i] = w;
                         sumS += m.r * w;
                         sumSurf += m.g * w;
                         sumW += w;
+                        if (add < bestDd) {
+                            bestDd = add;
+                            bestShadow = m.r;
+                            bestSurf = m.g;
+                        }
                     }
-                    float effSurf = (sumW > 0.001) ? (sumSurf / sumW) : 1.0;
+                    float effSurf = (sumW > 0.01) ? (sumSurf / sumW) : bestSurf;
                     // Translucent leaves (g ~= 0.65) soften shadows slightly; through-glass (0.80) and solid/ground-veg (1.0) keep full strength
                     if (effSurf < 0.72) {
                         effStrength *= 0.68;
                     }
-                    // If a tiny distant leaf/grass pixel had no depth-matching low-res tap, keep it cleanly lit instead of blocky
-                    float shadow = (sumW > 0.02) ? (sumS / sumW) : 1.0;
+                    // Fall back to closest depth-matched tap (or 1.0 only if truly isolated from all neighbors)
+                    float shadow = (sumW > 0.01) ? (sumS / sumW) : ((bestDd < 0.10) ? bestShadow : 1.0);
 
                     // Non-stackable contact AO in solid block corners/crevices (skips glass and thin leaves)
                     float litMask = mix(1.0, shadow, u_DayFactor);
@@ -1953,7 +1968,7 @@ public final class VoxelRayShaderProgram {
                             vec2 guv = clamp(vUv + VOGEL_DISK[k] * radUv, vec2(0.001), vec2(0.999));
                             vec4 gm = texture(u_ShadowMask, guv);
                             float dd = centerEncDist - gm.b;
-                            float dw = step(0.5, gm.g) * exp(-abs(dd) * 90.0);
+                            float dw = step(0.5, gm.g) * exp(-abs(dd) * 42.0);
                             vSumS += gm.r * dw;
                             vSumW += dw;
                             if (gm.g > 0.5 && abs(dd) < 0.03) {
@@ -2000,7 +2015,7 @@ public final class VoxelRayShaderProgram {
                         for (int ci = 0; ci < 4; ci++) {
                             vec2 cuv = clamp(vUv + offsets[ci] * u_ShadowTexelSize, vec2(0.001), vec2(0.999));
                             vec4 cm = texture(u_ShadowMask, cuv);
-                            float cw = step(0.5, cm.g) * exp(-abs(centerEncDist - cm.b) * 95.0);
+                            float cw = step(0.5, cm.g) * exp(-abs(centerEncDist - cm.b) * 45.0);
                             vec4 cTap = texture(u_ColoredSunTex, cuv);
                             csAcc += cTap.rgb * (cTap.a * cw);
                             csA += cTap.a * cw;
@@ -2190,19 +2205,17 @@ public final class VoxelRayShaderProgram {
 
                 // Layered atmospheric fog & optional Advanced Volumetric Fog (Preset x Biome x Time x Weather + Horror)
                 if ((u_EnableAtmoHaze == 1 || u_EnableVolumetricFog == 1) && isTerrain) {
-                    float minNearFog = (u_IsHorrorFeel == 1) ? 10.0 : 18.0;
+                    float minNearFog = (u_IsHorrorFeel == 1) ? 8.0 : 12.0;
                     float fogStartD = max(u_FogDistanceBlocks * u_FogStartFrac, minNearFog);
-                    float fogSpan = max(u_FogDistanceBlocks - fogStartD, 12.0);
+                    float fogSpan = max(u_FogDistanceBlocks - fogStartD, 10.0);
                     float normD = clamp((linDist - fogStartD) / fogSpan, 0.0, 1.6);
                     float torchCarve = smoothstep(0.55, 1.05, max(color.r, max(color.g, color.b)));
 
                     if (u_EnableVolumetricFog == 1) {
                         // World-space 6-step jittered volumetric raymarch using FULL-RES depth (zero ground pixelation!)
-                        vec4 ndcV = vec4(vUv * 2.0 - 1.0, rawDepth * 2.0 - 1.0, 1.0);
-                        vec4 wRelV = u_InvProjView * ndcV;
-                        vec3 viewDirV = normalize(wRelV.xyz / max(abs(wRelV.w), 1e-4));
+                        vec3 viewDirV = relPosC / max(linDist, 1e-4);
                         float marchMax = min(linDist, u_FogDistanceBlocks * 1.15);
-                        float marchStart = (u_IsHorrorFeel == 1) ? max(10.0, fogStartD * 0.65) : max(18.0, fogStartD * 0.85);
+                        float marchStart = (u_IsHorrorFeel == 1) ? max(8.0, fogStartD * 0.45) : max(12.0, fogStartD * 0.55);
                         float marchLen = max(marchMax - marchStart, 0.0);
 
                         float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
