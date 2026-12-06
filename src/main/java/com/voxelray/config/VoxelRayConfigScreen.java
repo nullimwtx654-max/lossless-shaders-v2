@@ -162,9 +162,10 @@ public final class VoxelRayConfigScreen extends Screen {
                     "Master switch to turn Lossless Shaders ON or OFF.");
             y += step;
 
+            List<Integer> rayGridVals = List.of(1, 2, 3, 4, 5, 6, 8);
             addDescribed(CycleButton.<Integer>builder(val -> Component.literal(val + "x" + val + " px"))
-                    .withValues(List.of(1, 2, 3, 4))
-                    .withInitialValue(VoxelRayConfig.CLIENT.downscaleFactor.get())
+                    .withValues(rayGridVals)
+                    .withInitialValue(nearest(rayGridVals, VoxelRayConfig.CLIENT.downscaleFactor.get()))
                     .create(leftX, y, colW, btnH,
                             Component.literal("Ray Grid"),
                             (btn, val) -> {
@@ -173,7 +174,7 @@ public final class VoxelRayConfigScreen extends Screen {
                                 lastTappedDesc = "Ray grid set to " + val + "x" + val + " pixels per ray.";
                                 this.rebuildWidgets();
                             }),
-                    "Pixels per ray: 1x1 (full), 2x2 (1/4), 3x3 (1/9 default), or 4x4 (1/16 fastest).");
+                    "Pixels per ray: 1x1 (full) to 8x8 (ultra fast; 3x3 default).");
 
             List<Double> strengthVals = List.of(0.20, 0.30, 0.44, 0.55, 0.65, 0.72, 0.80);
             addDescribed(CycleButton.<Double>builder(val -> Component.literal((int) Math.round(val * 100) + "%"))
@@ -639,7 +640,7 @@ public final class VoxelRayConfigScreen extends Screen {
                         "Softly blurs very distant horizon pixels for a gentle cinematic look.");
                 y += step;
 
-                List<Integer> nearPxVals = List.of(4, 7, 10, 13, 18, 24);
+                List<Integer> nearPxVals = List.of(1, 2, 3, 4, 5, 7, 9, 12, 16, 20, 24, 32);
                 addDescribed(CycleButton.<Integer>builder(val -> Component.literal(val + " px"))
                         .withValues(nearPxVals)
                         .withInitialValue(nearest(nearPxVals, VoxelRayConfig.CLIENT.shadowGradientNearPixels.get()))
@@ -648,11 +649,11 @@ public final class VoxelRayConfigScreen extends Screen {
                                 (btn, val) -> {
                                     VoxelRayConfig.CLIENT.shadowGradientNearPixels.set(val);
                                     markCustomGraphics();
-                                    lastTappedDesc = "Close-up shadow gradient width set to " + val + " px (exponential curve).";
+                                    lastTappedDesc = "Close-up shadow gradient width set to " + val + " px (default 7 px).";
                                 }),
-                        "Max shadow gradient pixel radius up close (default 4 px; increase for higher resolutions).");
+                        "Max shadow gradient pixel radius up close (default 7 px; 1 to 32 px).");
 
-                List<Integer> farPxVals = List.of(1, 2, 3, 4, 6);
+                List<Integer> farPxVals = List.of(0, 1, 2, 3, 4, 5, 6, 8, 10, 12);
                 addDescribed(CycleButton.<Integer>builder(val -> Component.literal(val + " px"))
                         .withValues(farPxVals)
                         .withInitialValue(nearest(farPxVals, VoxelRayConfig.CLIENT.shadowGradientFarPixels.get()))
@@ -661,9 +662,23 @@ public final class VoxelRayConfigScreen extends Screen {
                                 (btn, val) -> {
                                     VoxelRayConfig.CLIENT.shadowGradientFarPixels.set(val);
                                     markCustomGraphics();
-                                    lastTappedDesc = "Far shadow gradient width set to " + val + " px (beyond 5 chunks).";
+                                    lastTappedDesc = "Far shadow gradient width set to " + val + " px (default 1 px).";
                                 }),
-                        "Minimum shadow gradient pixel radius after 5 chunks (default 1 px; ~3 px at 4 chunks).");
+                        "Minimum shadow gradient pixel radius in the distance (default 1 px; 0 = razor sharp).");
+                y += step;
+
+                List<Integer> gradChunkVals = List.of(1, 2, 3, 4, 6, 8, 10, 12);
+                addDescribed(CycleButton.<Integer>builder(val -> Component.literal(val + " ch"))
+                        .withValues(gradChunkVals)
+                        .withInitialValue(nearest(gradChunkVals, VoxelRayConfig.CLIENT.shadowGradientChunks.get()))
+                        .create(leftX, y, colW * 2 + gap, btnH,
+                                Component.literal("Grad Distance"),
+                                (btn, val) -> {
+                                    VoxelRayConfig.CLIENT.shadowGradientChunks.set(val);
+                                    markCustomGraphics();
+                                    lastTappedDesc = "Shadow gradient taper distance set to " + val + " chunks.";
+                                }),
+                        "Distance in chunks where shadow gradient tapers from Grad Near to Grad Far (default 4 ch).");
             }
 
         } else {

@@ -80,7 +80,7 @@ public final class VoxelRayConfig {
                 CLIENT.cloudShadowUpdateTicks.set(20);
                 CLIENT.enableShadowGradient.set(true);
                 CLIENT.shadowGradientChunks.set(3);
-                CLIENT.shadowGradientNearPixels.set(4);
+                CLIENT.shadowGradientNearPixels.set(7);
                 CLIENT.shadowGradientFarPixels.set(1);
                 CLIENT.enableSmallShadowSoften.set(true);
                 CLIENT.enableLightPriority.set(true);
@@ -118,7 +118,7 @@ public final class VoxelRayConfig {
                 CLIENT.cloudShadowUpdateTicks.set(10);
                 CLIENT.enableShadowGradient.set(true);
                 CLIENT.shadowGradientChunks.set(4);
-                CLIENT.shadowGradientNearPixels.set(4);
+                CLIENT.shadowGradientNearPixels.set(7);
                 CLIENT.shadowGradientFarPixels.set(1);
                 CLIENT.enableSmallShadowSoften.set(true);
                 CLIENT.enableLightPriority.set(true);
@@ -159,7 +159,7 @@ public final class VoxelRayConfig {
                 CLIENT.cloudShadowUpdateTicks.set(5);
                 CLIENT.enableShadowGradient.set(true);
                 CLIENT.shadowGradientChunks.set(6);
-                CLIENT.shadowGradientNearPixels.set(4);
+                CLIENT.shadowGradientNearPixels.set(7);
                 CLIENT.shadowGradientFarPixels.set(1);
                 CLIENT.enableSmallShadowSoften.set(true);
                 CLIENT.enableLightPriority.set(true);
@@ -458,8 +458,8 @@ public final class VoxelRayConfig {
                     .comment("Chunk radius around the player to index into the 64-tree (default 6 = 13x13 chunks).")
                     .defineInRange("voxelChunkRadius", 6, 3, 10);
             downscaleFactor = builder
-                    .comment("Pixels per ray: 1 = 1x1 (full), 2 = 2x2 (1/4), 3 = 3x3 (1/9), 4 = 4x4 (1/16).")
-                    .defineInRange("downscaleFactor", 3, 1, 4);
+                    .comment("Pixels per ray: 1 = 1x1 (full), 2 = 2x2 (1/4), 3 = 3x3 (1/9), 4 = 4x4 (1/16), 5 = 5x5, 6 = 6x6, 8 = 8x8.")
+                    .defineInRange("downscaleFactor", 3, 1, 8);
             maxRaySteps = builder
                     .comment("Maximum 64-tree DDA steps per ray.")
                     .defineInRange("maxRaySteps", 48, 16, 96);
@@ -578,17 +578,17 @@ public final class VoxelRayConfig {
                     .comment("Distance-scaled Shadow Gradient: smoothly softens shadow edges from 34 px up close to 4 px far away.")
                     .define("enableShadowGradient", true);
             shadowGradientChunks = builder
-                    .comment("Distance in chunks over which the shadow gradient transitions from near (34 px) to far (4 px).")
-                    .defineInRange("shadowGradientChunks", 4, 1, 8);
+                    .comment("Distance in chunks over which the shadow gradient transitions from Grad Near to Grad Far (default 4 ch).")
+                    .defineInRange("shadowGradientChunks", 4, 1, 12);
             shadowGradientPixels = builder
                     .comment("Legacy static gradient width (superseded by distance-tied near/far pixels).")
                     .defineInRange("shadowGradientPixels", 8, 4, 34);
             shadowGradientNearPixels = builder
-                    .comment("Shadow gradient pixel radius when close to the surface (default 4 px; tunable for higher resolutions).")
-                    .defineInRange("shadowGradientNearPixels", 4, 2, 48);
+                    .comment("Shadow gradient pixel radius when close to the surface (default 7 px; tunable for higher resolutions).")
+                    .defineInRange("shadowGradientNearPixels", 7, 1, 48);
             shadowGradientFarPixels = builder
-                    .comment("Shadow gradient pixel radius at/beyond 5 chunks (default 1 px).")
-                    .defineInRange("shadowGradientFarPixels", 1, 1, 16);
+                    .comment("Shadow gradient pixel radius in the distance (default 1 px; 0 = razor sharp).")
+                    .defineInRange("shadowGradientFarPixels", 1, 0, 24);
             enableSmallShadowSoften = builder
                     .comment("Very small shadows covering only 1 to 14 rays are rendered half as dark.")
                     .define("enableSmallShadowSoften", true);

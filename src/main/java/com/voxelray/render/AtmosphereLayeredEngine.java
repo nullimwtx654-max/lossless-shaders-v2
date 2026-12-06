@@ -187,21 +187,21 @@ public final class AtmosphereLayeredEngine {
                 litR = 0.95f; litG = 0.96f; litB = 0.98f;
                 shdR = 0.84f; shdG = 0.86f; shdB = 0.92f;
                 hazeR = 0.08f; hazeG = 0.09f; hazeB = 0.12f;
-                fogStart = 0.25f; fogDens = 0.55f; fogBloom = 0.12f;
+                fogStart = 0.42f; fogDens = 0.50f; fogBloom = 0.12f;
                 sunStrength = 0.78f;
             }
             case NETHER -> {
                 litR = 1.09f; litG = 0.90f; litB = 0.82f;
                 shdR = 0.86f; shdG = 0.72f; shdB = 0.72f;
                 hazeR = 0.40f; hazeG = 0.15f; hazeB = 0.11f;
-                fogStart = 0.36f; fogDens = 0.44f; fogBloom = Math.max(fogBloom, 0.14f);
+                fogStart = 0.52f; fogDens = 0.40f; fogBloom = Math.max(fogBloom, 0.14f);
                 sunStrength = 0.92f;
             }
             case END -> {
                 litR = 0.97f; litG = 0.94f; litB = 1.07f;
                 shdR = 0.82f; shdG = 0.80f; shdB = 0.98f;
                 hazeR = 0.16f; hazeG = 0.11f; hazeB = 0.24f;
-                fogStart = 0.42f; fogDens = 0.38f; fogBloom = 0.16f;
+                fogStart = 0.56f; fogDens = 0.35f; fogBloom = 0.16f;
                 sunStrength = 0.88f;
             }
             case SNOWY -> {
@@ -223,7 +223,7 @@ public final class AtmosphereLayeredEngine {
                 litR = 1.04f; litG = 1.06f; litB = 0.96f;
                 shdR = 0.74f; shdG = 0.92f; shdB = 1.04f;
                 hazeR = 0.64f; hazeG = 0.80f; hazeB = 0.78f;
-                fogStart = 0.54f; fogDens = 0.28f; fogBloom = 0.12f;
+                fogStart = 0.62f; fogDens = 0.26f; fogBloom = 0.12f;
                 sunStrength = 1.02f;
             }
             case FOREST -> {
@@ -237,7 +237,7 @@ public final class AtmosphereLayeredEngine {
                 litR = 1.00f; litG = 1.03f; litB = 0.94f;
                 shdR = 0.72f; shdG = 0.82f; shdB = 0.86f;
                 hazeR = 0.50f; hazeG = 0.58f; hazeB = 0.54f;
-                fogStart = 0.42f; fogDens = 0.36f; fogBloom = Math.max(fogBloom, 0.14f);
+                fogStart = 0.54f; fogDens = 0.34f; fogBloom = Math.max(fogBloom, 0.14f);
                 sunStrength = 0.92f; // Humid overcast canopy
             }
             case CHERRY -> {
@@ -427,7 +427,7 @@ public final class AtmosphereLayeredEngine {
                 }
 
                 sunStrength *= 0.82f;
-                fogStart = Mth.lerp(stormW, 0.21f, 0.12f);
+                fogStart = Mth.lerp(stormW, 0.34f, 0.24f);
                 fogDens = Mth.lerp(stormW, 0.62f, 0.78f);
                 fogBloom = Mth.lerp(nightW, 0.14f, 0.10f);
                 blR = Mth.lerp(nightW, 0.010f, 0.006f);
@@ -448,7 +448,7 @@ public final class AtmosphereLayeredEngine {
                 spShdR = 0.98f; spShdG = 0.99f; spShdB = 1.02f;
                 spHiR = 1.01f; spHiG = 1.00f; spHiB = 0.99f;
                 sunStrength *= 0.98f;
-                fogStart = Math.min(fogStart, 0.62f); fogDens = Math.max(fogDens, 0.22f); fogBloom = Math.max(fogBloom, 0.08f);
+                fogStart = Math.min(fogStart, 0.68f); fogDens = Math.max(fogDens, 0.22f); fogBloom = Math.max(fogBloom, 0.08f);
                 cTopR = Mth.lerp(0.35f, cTopR, 1.0f); cTopG = Mth.lerp(0.35f, cTopG, 1.0f); cTopB = Mth.lerp(0.35f, cTopB, 1.0f);
             }
             case "vibrant" -> {
@@ -469,7 +469,7 @@ public final class AtmosphereLayeredEngine {
                 spHiR = 1.06f; spHiG = 1.00f; spHiB = 0.92f;
                 sunStrength *= 1.06f;
                 vigStr = VoxelRayConfig.CLIENT.enableVignette.get() ? 0.42f : 0.0f; grainStr = 0.010f;
-                fogStart = Math.min(fogStart, 0.56f); fogDens = Math.max(fogDens, 0.26f); fogBloom = Math.max(fogBloom, 0.14f); godRayBoost *= 1.30f;
+                fogStart = Math.min(fogStart, 0.64f); fogDens = Math.max(fogDens, 0.25f); fogBloom = Math.max(fogBloom, 0.14f); godRayBoost *= 1.30f;
                 cTopR *= 1.06f; cTopG *= 1.00f; cTopB *= 0.92f;
                 cBotR *= 0.84f; cBotG *= 0.90f; cBotB *= 1.02f;
             }
@@ -480,7 +480,7 @@ public final class AtmosphereLayeredEngine {
                 spShdR = 0.98f; spShdG = 0.96f; spShdB = 1.06f;
                 spHiR = 1.05f; spHiG = 1.01f; spHiB = 0.98f;
                 sunStrength *= 1.08f;
-                fogStart = Math.min(fogStart, 0.48f); fogDens = Math.max(fogDens, 0.28f); fogBloom = Math.max(fogBloom, 0.22f); godRayBoost *= 1.15f;
+                fogStart = Math.min(fogStart, 0.60f); fogDens = Math.max(fogDens, 0.26f); fogBloom = Math.max(fogBloom, 0.22f); godRayBoost *= 1.15f;
                 cTopR = Mth.lerp(0.30f, cTopR, 1.12f); cTopG = Mth.lerp(0.30f, cTopG, 1.04f); cTopB = Mth.lerp(0.30f, cTopB, 1.08f);
                 cBotR = Mth.lerp(0.35f, cBotR, 0.92f); cBotG = Mth.lerp(0.35f, cBotG, 0.88f); cBotB = Mth.lerp(0.35f, cBotB, 1.04f);
             }
@@ -489,11 +489,11 @@ public final class AtmosphereLayeredEngine {
                 spShdR = 0.95f; spShdG = 0.99f; spShdB = 1.05f;
                 spHiR = 1.04f; spHiG = 1.01f; spHiB = 0.95f;
                 sunStrength *= 1.08f;
-                fogStart = Math.min(fogStart, 0.56f); fogDens = Math.max(fogDens, 0.24f); fogBloom = Math.max(fogBloom, 0.14f); godRayBoost *= 1.25f;
+                fogStart = Math.min(fogStart, 0.64f); fogDens = Math.max(fogDens, 0.23f); fogBloom = Math.max(fogBloom, 0.14f); godRayBoost *= 1.25f;
             }
             default -> {
                 if (isOverhaul && !isHorror) {
-                    fogStart = Math.min(fogStart, 0.58f); fogDens = Math.max(fogDens, 0.22f); fogBloom = 0.12f;
+                    fogStart = Math.min(fogStart, 0.66f); fogDens = Math.max(fogDens, 0.21f); fogBloom = 0.12f;
                 }
             }
         }
@@ -517,7 +517,7 @@ public final class AtmosphereLayeredEngine {
         out.cloudTopR = cTopR; out.cloudTopG = cTopG; out.cloudTopB = cTopB;
         out.cloudBotR = cBotR; out.cloudBotG = cBotG; out.cloudBotB = cBotB;
         out.sunlightStrength = Mth.clamp(sunStrength, 0.35f, 1.35f);
-        out.fogStartFrac = Mth.clamp(fogStart, 0.06f, 0.85f);
+        out.fogStartFrac = Mth.clamp(fogStart, 0.22f, 0.88f);
         out.fogDensity = Mth.clamp(fogDens, 0.08f, 0.90f);
         out.fogBloom = Mth.clamp(fogBloom, 0.0f, 0.45f);
         out.blackLiftR = blR; out.blackLiftG = blG; out.blackLiftB = blB;

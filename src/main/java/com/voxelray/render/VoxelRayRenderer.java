@@ -919,8 +919,8 @@ public final class VoxelRayRenderer {
         float targetAdapt = (level.getBrightness(LightLayer.SKY, camera.getBlockPosition()) >= 2) ? 1.0f : 0.0f;
         smoothedSkyAdapt += (targetAdapt - smoothedSkyAdapt) * 0.08f;
 
-        // 3. Composite + Dynamic Atmosphere + Fancy Shader Effects back into mainRenderTarget
-        mainTarget.bindWrite(true);
+        // 3. Composite + Dynamic Atmosphere + Fancy Shader Effects into compositeOutFbo (allows feedback-free full-res u_SceneDepth)
+        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, SHADERS.getCompositeOutFbo());
         GL11.glViewport(0, 0, width, height);
 
         int compProg = SHADERS.getCompositeProgram();
@@ -933,6 +933,10 @@ public final class VoxelRayRenderer {
         GL13.glActiveTexture(GL13.GL_TEXTURE1);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, SHADERS.getShadowTex());
         GL20.glUniform1i(uLoc(compProg, "u_ShadowMask"), 1);
+
+        GL13.glActiveTexture(GL13.GL_TEXTURE2);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, mainTarget.getDepthTextureId());
+        GL20.glUniform1i(uLoc(compProg, "u_SceneDepth"), 2);
 
         GL20.glUniform1f(uLoc(compProg, "u_SkyAdapt"), smoothedSkyAdapt);
         GL20.glUniform1f(uLoc(compProg, "u_FogDistanceBlocks"),
@@ -1066,6 +1070,14 @@ public final class VoxelRayRenderer {
                 VoxelRayConfig.CLIENT.colorWarmth.get().floatValue());
 
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
+
+        // Unbind full-res depth before blitting composite output back to mainTarget
+        GL13.glActiveTexture(GL13.GL_TEXTURE2);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+        GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, SHADERS.getCompositeOutFbo());
+        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, mainTarget.frameBufferId);
+        GL30.glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
+        mainTarget.bindWrite(true);
 
         // 4. If /debug ray lock is active, draw live 3D ray beams from the locked 2nd camera!
         //    Cyan = primary camera-to-world rays | Yellow = lit sun rays | Red = blocked shadow rays

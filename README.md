@@ -22,26 +22,21 @@ Test builds of Lossless Shaders: standalone native 1/9th-resolution, 64-tree ray
 
 This repo is the **test** line — the newest, least-tested work. For stable use `LosslessShaders-neoforge`; for the beta line use `LosslessShaders-neoforge-beta`.
 
-Current test version: **2.0.0** — AtmosphereLayeredEngine, BlockTileAtlas, layered atmosphere rendering, improved voxel tree builder.
+Current test version: **2.0.1** — Composite feedback-free full-res depth, expanded config ranges, fog tuning.
 
-## What's new in 2.0
+## What's new in 2.0.1
 
-- **AtmosphereLayeredEngine**: New layered atmosphere rendering system for realistic sky and fog
-- **BlockTileAtlas**: Block tile management for improved texture handling
-- **VoxelTreeBuilder**: Improved voxel tree building for better performance
-- **VoxelRayRenderer**: Optimized rendering pipeline with GL20.glGetUniformLocation direct calls
-- **VoxelRayShaderProgram**: Enhanced shader program management
-- **VoxelRayConfig / VoxelRayConfigScreen**: Updated configuration system
-- **AsyncWorldScanner**: Asynchronous world scanning improvements
-- **DynamicLightScanner**: Dynamic light scanning enhancements
-- **CloudShadowGridBuilder**: Cloud shadow grid building improvements
-- New assets: logo.png and player_silhouette.png
+- **VoxelRayRenderer**: Added `compositeOutFbo` for feedback-free full-res `u_SceneDepth` sampling (fixes depth read-after-write)
+- **VoxelRayShaderProgram**: New `u_SceneDepth` uniform; shadow encoding uses `encDist` (sqrt-scaled) instead of raw depth; fog rendering preserves full-res fog on surfaces; horror/normal march starts adjusted
+- **VoxelRayConfig**: `shadowGradientNearPixels` default 7→4; `downscaleFactor` range 1–8 (was 1–4); `shadowGradientChunks` range 1–12 (was 1–8); `shadowGradientFarPixels` min 0 (razor sharp)
+- **VoxelRayConfigScreen**: Updated UI for new ranges (ray grid 1,2,3,4,5,6,8; near 1–32 px; far 0–12 px; grad distance 1–12 chunks)
+- **AtmosphereLayeredEngine**: Fog start/density/bloom re-tuned across biomes/weathers (higher fogStart floors, softer density, storm/stormy blends adjusted)
 
 ## Install
 
 1. Install **NeoForge 21.1.248** for Minecraft **1.21.1**.
 2. (Optional but recommended) Install **Sodium** for 1.21.1.
-3. Put the **Lossless Shaders 2.0** JAR in your `mods` folder.
+3. Put the **Lossless Shaders 2.0.1** JAR in your `mods` folder.
 4. Launch and tune in **Options → Lossless Shaders**.
 
 ## Build from source
@@ -61,6 +56,13 @@ MIT.
 ---
 
 # Changelog
+
+## v2.0.1 (2025-12-06) — "Composite Feedback-Free Depth"
+- **VoxelRayRenderer**: Added `compositeOutFbo` for feedback-free full-res `u_SceneDepth` sampling
+- **VoxelRayShaderProgram**: New `u_SceneDepth` uniform; `encDist` sqrt-scaled depth encoding; fog preserves full-res on surfaces; adjusted march starts (horror: 10→3, normal: 18→4)
+- **VoxelRayConfig**: `shadowGradientNearPixels` default 7; `downscaleFactor` 1–8; `shadowGradientChunks` 1–12; `shadowGradientFarPixels` 0–24
+- **VoxelRayConfigScreen**: UI updated for expanded ranges (ray grid 1/2/3/4/5/6/8; near px 1–32; far px 0–12; grad distance 1–12 ch)
+- **AtmosphereLayeredEngine**: Fog re-tune — higher `fogStart` floors (0.22–0.88), softer densities, storm/blizzard blends adjusted
 
 ## v2.0.0 (2025-12-05) — "Atmosphere Layered Engine"
 - Add **AtmosphereLayeredEngine** for layered atmosphere rendering
