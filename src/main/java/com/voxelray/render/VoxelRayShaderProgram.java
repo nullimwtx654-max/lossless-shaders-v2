@@ -222,7 +222,7 @@ public final class VoxelRayShaderProgram {
                 vec4 ndc = vec4(vUv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
                 vec4 worldRel = u_InvProjView * ndc;
                 if (abs(worldRel.w) < 1e-5) {
-                    outShadow = vec4(1.0, 0.0, 1.0, 0.0);
+                    outShadow = vec4(1.0, 0.0, clamp(depth, 0.0, 1.0), 0.0);
                     return;
                 }
                 worldRel.xyz /= worldRel.w;
@@ -231,7 +231,6 @@ public final class VoxelRayShaderProgram {
                 vec3 dpdx = dFdx(worldPos);
                 vec3 dpdy = dFdy(worldPos);
                 float camDist = length(worldRel.xyz);
-                float encDist = clamp(sqrt(max(camDist, 0.0) / 160.0), 0.0, 1.0);
                 vec3 viewDir = worldRel.xyz / max(camDist, 1e-4);
 
                 // Detect Minecraft clouds (before fog cutoff) so ALL clouds receive a single, non-stacking light tint
@@ -255,15 +254,15 @@ public final class VoxelRayShaderProgram {
                         else if (cN.y < -0.5) cloudTopFactor = 0.0;
                     }
                     // Dedicated surfMask = 0.35 for clouds; alpha stores upper-side (1.0) vs underside (0.0)
-                    outShadow = vec4(1.0, 0.35, encDist, cloudTopFactor);
+                    outShadow = vec4(1.0, 0.35, clamp(depth, 0.0, 1.0), cloudTopFactor);
                     return;
                 }
 
-                // Ignore shadow tracing deep inside the fog, while keeping surfMask = 1.0 so far terrain/leaves still receive full-res fog!
+                // Ignore anything deep inside the fog (zero shadow work + zero far flickering!)
                 float fogFade = 1.0;
                 if (u_EnableDistanceFog == 1) {
                     if (camDist >= u_FogDistanceBlocks * 0.96) {
-                        outShadow = vec4(1.0, 1.0, encDist, 0.0);
+                        outShadow = vec4(1.0, 0.0, clamp(depth, 0.0, 1.0), 0.0);
                         return;
                     }
                     fogFade = 1.0 - smoothstep(u_FogDistanceBlocks * 0.78, u_FogDistanceBlocks * 0.98, camDist);
@@ -416,7 +415,7 @@ public final class VoxelRayShaderProgram {
                     }
                     if (!hitBehind) {
                         // Looking through glass into open sky -> keep sky untinted/lit
-                        outShadow = vec4(1.0, 0.0, encDist, 0.0);
+                        outShadow = vec4(1.0, 0.0, clamp(depth, 0.0, 1.0), 0.0);
                         return;
                     }
                     worldPos = vOrigin + viewDir * vT;
@@ -590,15 +589,12 @@ public final class VoxelRayShaderProgram {
                     }
                 }
 
-                // Smoothly fade shadows near the outer edge of the voxel grid so far terrain never stripes
-                float gridRadius = max(float(u_GridDiameter) * 8.0, 24.0);
-                float gridFade = 1.0 - smoothstep(gridRadius - 14.0, gridRadius - 2.0, camDist);
                 // r = shadow, g = surfaceType (1.0 = solid/ground-veg, 0.80 = through-glass, 0.65 = leaves, 0.35 = clouds, 0.0 = sky/hand)
-                shadowVal = mix(1.0, shadowVal, fogFade * gridFade);
+                shadowVal = mix(1.0, shadowVal, fogFade);
                 float baseSurf = seenThroughGlass ? 0.80 : (isSolidLeafSelf ? 0.65 : 1.0);
-                float surfMask = baseSurf;
+                float surfMask = baseSurf * step(0.02, fogFade);
                 float upMask = (u_DebugVoxelView == 1 || u_RayLockActive == 1) ? debugViz : ((isThinFoliage || seenThroughGlass) ? 0.0 : clamp(normal.y, 0.0, 1.0));
-                outShadow = vec4(shadowVal, surfMask, encDist, upMask);
+                outShadow = vec4(shadowVal, surfMask, clamp(depth, 0.0, 1.0), upMask);
             }
             """;
 
@@ -1872,8 +1868,7 @@ public final class VoxelRayShaderProgram {
                 vec4 wRelC = u_InvProjView * ndcC;
                 vec3 relPosC = wRelC.xyz / max(abs(wRelC.w), 1e-5);
                 float linDist = isSkyOrHand ? u_FarPlane : length(relPosC);
-                float centerEncDist = clamp(sqrt(max(linDist, 0.0) / 160.0), 0.0, 1.0);
-                bool isCloud = (!isSkyOrHand && centerMask.g > 0.20 && centerMask.g < 0.45 && abs(centerEncDist - centerMask.b) < 0.08);
+                bool isCloud = (!isSkyOrHand && centerMask.g > 0.20 && centerMask.g < 0.45 && abs(rawDepth - centerMask.b) < 0.02);
                 bool isTerrain = (!isSkyOrHand && !isCloud);
 
                 // Optional subtle distant horizon DOF softening (anchored to actual full-res linear fog boundary!)
@@ -1902,72 +1897,44 @@ public final class VoxelRayShaderProgram {
                     );
                     float sumW = 0.0;
                     float sumS = 0.0;
-                    float sumSurf = 0.0;
                     float depthDiffSum = 0.0;
                     vec4 bilatW = vec4(0.0);
-                    float bestRelDd = 999.0;
-                    float bestShadow = 1.0;
-                    float bestSurf = 1.0;
-                    float invDist = 1.0 / max(linDist, 3.0);
-                    // Include depth-matched center tap using relative distance (rock-solid on grazing hills, sharp on leaf/grass edges!)
+                    float shadow = 1.0;
+                    float litMask = 1.0;
                     if (centerMask.g > 0.5) {
-                        float cTapDist = (centerMask.b * centerMask.b) * 160.0;
-                        float cRel = abs(linDist - cTapDist) * invDist;
-                        float cw0 = exp(-cRel * 14.0);
-                        sumS += centerMask.r * cw0;
-                        sumSurf += centerMask.g * cw0;
-                        sumW += cw0;
-                        bestRelDd = cRel;
-                        bestShadow = centerMask.r;
-                        bestSurf = centerMask.g;
-                    }
-                    for (int i = 0; i < 4; i++) {
-                        vec2 suv = clamp(vUv + offsets[i] * u_ShadowTexelSize, vec2(0.001), vec2(0.999));
-                        vec4 m = texture(u_ShadowMask, suv);
-                        if (m.g <= 0.5) continue;
-                        float tapDist = (m.b * m.b) * 160.0;
-                        float relDd = abs(linDist - tapDist) * invDist;
-                        // Same-resolution Contact AO only up close (< 22m) so grazing far terrain NEVER gets sawtooth stripes
-                        if (linDist < 22.0 && centerMask.g > 0.85 && m.g > 0.85) {
-                            float aoDd = centerMask.b - m.b;
-                            if (aoDd > 0.005 && aoDd < 0.025) {
-                                depthDiffSum += (aoDd - 0.005);
+                        for (int i = 0; i < 4; i++) {
+                            vec2 suv = clamp(vUv + offsets[i] * u_ShadowTexelSize, vec2(0.001), vec2(0.999));
+                            vec4 m = texture(u_ShadowMask, suv);
+                            float dd = centerMask.b - m.b;
+                            if (dd > 0.0025 && dd < 0.018 && m.g > 0.85) {
+                                depthDiffSum += (dd - 0.0025);
                             }
+                            float w = m.g * exp(-abs(dd) * 180.0);
+                            bilatW[i] = w;
+                            sumS += m.r * w;
+                            sumW += w;
                         }
-                        float w = exp(-relDd * 14.0);
-                        bilatW[i] = w;
-                        sumS += m.r * w;
-                        sumSurf += m.g * w;
-                        sumW += w;
-                        if (relDd < bestRelDd) {
-                            bestRelDd = relDd;
-                            bestShadow = m.r;
-                            bestSurf = m.g;
+                        // Translucent leaves (g ~= 0.65) soften shadows slightly; through-glass (0.80) and solid/ground-veg (1.0) keep full strength
+                        if (centerMask.g < 0.72) {
+                            effStrength *= 0.68;
                         }
-                    }
-                    float effSurf = (sumW > 0.01) ? (sumSurf / sumW) : bestSurf;
-                    // Translucent leaves (g ~= 0.65) soften shadows slightly; through-glass (0.80) and solid/ground-veg (1.0) keep full strength
-                    if (effSurf < 0.72) {
-                        effStrength *= 0.68;
-                    }
-                    // Fall back to closest depth-matched tap (or 1.0 only if truly isolated from all neighbors)
-                    float shadow = (sumW > 0.01) ? (sumS / sumW) : ((bestRelDd < 0.28) ? bestShadow : 1.0);
+                        shadow = (sumW > 0.0001) ? (sumS / sumW) : centerMask.r;
 
-                    // Non-stackable contact AO in close solid block corners/crevices (fades cleanly by 22m -> zero far stripes!)
-                    float litMask = mix(1.0, shadow, u_DayFactor);
-                    if (u_EnableContactAo == 1 && effSurf > 0.85 && linDist < 22.0) {
-                        float aoFade = 1.0 - smoothstep(10.0, 22.0, linDist);
-                        float ao = clamp(depthDiffSum * 10.0 * aoFade, 0.0, 0.22);
-                        litMask = min(litMask, 1.0 - ao);
+                        // Non-stackable contact AO in solid block corners/crevices (skips glass and thin leaves)
+                        litMask = mix(1.0, shadow, u_DayFactor);
+                        if (u_EnableContactAo == 1 && centerMask.g > 0.85) {
+                            float ao = clamp(depthDiffSum * 16.0, 0.0, 0.24);
+                            litMask = min(litMask, 1.0 - ao);
+                        }
                     }
 
                     // Exponential 12-tap Vogel shadow gradient driven by Grad Near / Grad Far / Grad Distance
                     float gradSpan = max(u_ShadowGradBlocks, 16.0);
-                    bool wantGrad = (u_EnableShadowGradient == 1) && effSurf > 0.75 && u_DayFactor > 0.05 && linDist < (gradSpan + 24.0);
-                    bool wantSmall = (u_EnableSmallShadowSoften == 1) && effSurf > 0.85 && u_DayFactor > 0.05;
+                    bool wantGrad = (u_EnableShadowGradient == 1) && centerMask.g > 0.75 && u_DayFactor > 0.05 && linDist < (gradSpan + 20.0);
+                    bool wantSmall = (u_EnableSmallShadowSoften == 1) && centerMask.g > 0.85 && u_DayFactor > 0.05;
                     if (wantGrad || wantSmall) {
                         float expDecay = exp(-(1.8 / gradSpan) * max(linDist - 2.0, 0.0));
-                        float tailFade = 1.0 - smoothstep(gradSpan, gradSpan + 18.0, linDist);
+                        float tailFade = 1.0 - smoothstep(gradSpan, gradSpan + 16.0, linDist);
                         float gradPx = mix(u_ShadowGradFarPx, u_ShadowGradNearPx, expDecay * tailFade);
                         vec2 radUv = u_ScreenTexelSize * gradPx;
                         float vSumS = shadow * 1.15;
@@ -1977,12 +1944,11 @@ public final class VoxelRayShaderProgram {
                         for (int k = 0; k < 12; k++) {
                             vec2 guv = clamp(vUv + VOGEL_DISK[k] * radUv, vec2(0.001), vec2(0.999));
                             vec4 gm = texture(u_ShadowMask, guv);
-                            float gTapDist = (gm.b * gm.b) * 160.0;
-                            float gRel = abs(linDist - gTapDist) * invDist;
-                            float dw = step(0.5, gm.g) * exp(-gRel * 14.0);
+                            float dd = centerMask.b - gm.b;
+                            float dw = step(0.5, gm.g) * exp(-abs(dd) * 140.0);
                             vSumS += gm.r * dw;
                             vSumW += dw;
-                            if (gm.g > 0.5 && gRel < 0.14) {
+                            if (gm.g > 0.5) {
                                 validN += 1.0;
                                 if (gm.r < 0.5) shdFrac += 1.0;
                             }
@@ -2026,8 +1992,7 @@ public final class VoxelRayShaderProgram {
                         for (int ci = 0; ci < 4; ci++) {
                             vec2 cuv = clamp(vUv + offsets[ci] * u_ShadowTexelSize, vec2(0.001), vec2(0.999));
                             vec4 cm = texture(u_ShadowMask, cuv);
-                            float cTapD = (cm.b * cm.b) * 160.0;
-                            float cw = step(0.5, cm.g) * exp(-abs(linDist - cTapD) * invDist * 14.0);
+                            float cw = cm.g * exp(-abs(centerMask.b - cm.b) * 220.0);
                             vec4 cTap = texture(u_ColoredSunTex, cuv);
                             csAcc += cTap.rgb * (cTap.a * cw);
                             csA += cTap.a * cw;
