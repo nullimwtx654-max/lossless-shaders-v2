@@ -22,18 +22,17 @@ Test builds of Lossless Shaders: standalone native 1/9th-resolution, 64-tree ray
 
 This repo is the **test** line — the newest, least-tested work. For stable use `LosslessShaders-neoforge`; for the beta line use `LosslessShaders-neoforge-beta`.
 
-Current test version: **2.0.2** — Exact 3D radial distance, softer depth blending, fog clamp relaxed.
+Current test version: **2.0.3** — Relative distance depth matching, grid-edge fade, contact AO distance fade.
 
-## What's new in 2.0.2
+## What's new in 2.0.3
 
-- **VoxelRayShaderProgram**: Exact 3D radial distance via `u_InvProjView` (identical to RAY_SHADOW_FRAG across full FOV); depth-blend weights softened (exp 95→42); best depth-matched tap tracking with fallback; fog span min 10 (was 12); horror/normal march starts relaxed (horror 8→10, normal 12→18)
-- **AtmosphereLayeredEngine**: Fog clamp relaxed to 0.15–0.85 (was 0.22–0.88); fogStart lowered across biomes/weathers (e.g., clear 0.42→0.30, storm 0.34→0.24); density/bloom adjusted accordingly
+- **VoxelRayShaderProgram**: Relative distance depth matching (`|linDist - tapDist| / linDist`) replaces `encDist`; best relative-distance tap tracking (`bestRelDd`); grid-edge shadow fade (`gridFade`) prevents far terrain striping; Contact AO now fades 10→22m (`smoothstep`) for zero far stripes; exponential weights softened 42→14; center/grid tap weights use relative distance
 
 ## Install
 
 1. Install **NeoForge 21.1.248** for Minecraft **1.21.1**.
 2. (Optional but recommended) Install **Sodium** for 1.21.1.
-3. Put the **Lossless Shaders 2.0.2** JAR in your `mods` folder.
+3. Put the **Lossless Shaders 2.0.3** JAR in your `mods` folder.
 4. Launch and tune in **Options → Lossless Shaders**.
 
 ## Build from source
@@ -53,6 +52,9 @@ MIT.
 ---
 
 # Changelog
+
+## v2.0.3 (2025-12-07) — "Relative Distance / Grid Fade / AO Distance Fade"
+- **VoxelRayShaderProgram**: Relative distance depth matching (`|linDist - tapDist| / linDist`) replaces `encDist`; best relative-distance tap tracking (`bestRelDd`); grid-edge shadow fade (`gridFade`) prevents far terrain striping; Contact AO fades 10→22m (`smoothstep`) for zero far stripes; exponential weights 42→14; center/grid tap weights use relative distance
 
 ## v2.0.2 (2025-12-07) — "Exact Radial Distance / Softer Blending"
 - **VoxelRayShaderProgram**: Exact 3D radial distance via `u_InvProjView` (matches RAY_SHADOW_FRAG across full FOV); depth-blend weights softened (exp 95→42); best depth-matched tap tracking with `bestDd`/`bestShadow`/`bestSurf` fallback; fog span min 10 (was 12); horror/normal march starts relaxed (horror: 8, normal: 12)
