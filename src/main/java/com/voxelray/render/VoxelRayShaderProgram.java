@@ -64,6 +64,9 @@ public final class VoxelRayShaderProgram {
             uniform vec2 u_ModelRot[80]; // (cosYaw, sinYaw)
             // Debug mode uniforms
             uniform int u_EnableLightPriority;
+            uniform int u_EnableGrassLeakGuard;
+            uniform int u_EnableFullResDepth;
+            uniform int u_EnableAdaptiveGrad;
             uniform int u_DebugVoxelView;
             uniform int u_RayLockActive;
             uniform vec3 u_LockedCamPos;
@@ -1859,16 +1862,25 @@ public final class VoxelRayShaderProgram {
             void main() {
                 vec4 scene = texture(u_SceneColor, vUv);
                 vec4 centerMask = texture(u_ShadowMask, vUv);
-                float rawDepth = texture(u_SceneDepth, vUv).r;
-                bool isSkyOrHand = (rawDepth >= 0.9999 || rawDepth < 0.08);
+                float rawDepth = (u_EnableFullResDepth == 1) ? texture(u_SceneDepth, vUv).r : centerMask.b;
+                bool isSkyOrHand = (u_EnableFullResDepth == 1) ? (rawDepth >= 0.9999 || rawDepth < 0.08) : (centerMask.g <= 0.20);
                 vec3 color = scene.rgb;
 
-                // Exact 3D radial distance from u_InvProjView (100% identical to RAY_SHADOW_FRAG across full FOV!)
-                vec4 ndcC = vec4(vUv * 2.0 - 1.0, rawDepth * 2.0 - 1.0, 1.0);
-                vec4 wRelC = u_InvProjView * ndcC;
-                vec3 relPosC = wRelC.xyz / max(abs(wRelC.w), 1e-5);
-                float linDist = isSkyOrHand ? u_FarPlane : length(relPosC);
-                bool isCloud = (!isSkyOrHand && centerMask.g > 0.20 && centerMask.g < 0.45 && abs(rawDepth - centerMask.b) < 0.02);
+                // Skip inverse-projection mat4 multiply on sky/hand pixels (saves 30-50% of per-pixel matrix math!)
+                vec3 relPosC = vec3(0.0, 0.0, 1.0);
+                float linDist = u_FarPlane;
+                if (!isSkyOrHand) {
+                    if (u_EnableFullResDepth == 1 || u_EnableVolumetricFog == 1) {
+                        vec4 ndcC = vec4(vUv * 2.0 - 1.0, rawDepth * 2.0 - 1.0, 1.0);
+                        vec4 wRelC = u_InvProjView * ndcC;
+                        relPosC = wRelC.xyz / max(abs(wRelC.w), 1e-5);
+                        linDist = length(relPosC);
+                    } else {
+                        float zNdc = rawDepth * 2.0 - 1.0;
+                        linDist = (2.0 * 0.05 * u_FarPlane) / max(u_FarPlane + 0.05 - zNdc * (u_FarPlane - 0.05), 1e-4);
+                    }
+                }
+                bool isCloud = (!isSkyOrHand && centerMask.g > 0.20 && centerMask.g < 0.45 && (u_EnableFullResDepth == 0 || abs(rawDepth - centerMask.b) < 0.02));
                 bool isTerrain = (!isSkyOrHand && !isCloud);
 
                 // Optional subtle distant horizon DOF softening (anchored to actual full-res linear fog boundary!)
@@ -1901,12 +1913,17 @@ public final class VoxelRayShaderProgram {
                     vec4 bilatW = vec4(0.0);
                     float shadow = 1.0;
                     float litMask = 1.0;
-                    if (centerMask.g > 0.5) {
+                    bool needBilat = (u_DayFactor > 0.01) || (u_EnableContactAo == 1) || (u_EnableDynamicLights == 1);
+                    if (centerMask.g > 0.5 && needBilat) {
+                        bool guardOn = (u_EnableGrassLeakGuard == 1) && (u_EnableFullResDepth == 1);
+                        bool fgMiss = guardOn && ((centerMask.b - rawDepth) > 0.003);
+                        float refDepth = fgMiss ? rawDepth : centerMask.b;
                         for (int i = 0; i < 4; i++) {
                             vec2 suv = clamp(vUv + offsets[i] * u_ShadowTexelSize, vec2(0.001), vec2(0.999));
                             vec4 m = texture(u_ShadowMask, suv);
-                            float dd = centerMask.b - m.b;
-                            if (dd > 0.0025 && dd < 0.018 && m.g > 0.85) {
+                            if (guardOn && (m.b - rawDepth) > 0.003) continue;
+                            float dd = refDepth - m.b;
+                            if (!fgMiss && dd > 0.0025 && dd < 0.018 && m.g > 0.85) {
                                 depthDiffSum += (dd - 0.0025);
                             }
                             float w = m.g * exp(-abs(dd) * 180.0);
@@ -1918,7 +1935,7 @@ public final class VoxelRayShaderProgram {
                         if (centerMask.g < 0.72) {
                             effStrength *= 0.68;
                         }
-                        shadow = (sumW > 0.0001) ? (sumS / sumW) : centerMask.r;
+                        shadow = (sumW > 0.0001) ? (sumS / sumW) : (fgMiss ? 1.0 : centerMask.r);
 
                         // Non-stackable contact AO in solid block corners/crevices (skips glass and thin leaves)
                         litMask = mix(1.0, shadow, u_DayFactor);
@@ -1941,7 +1958,9 @@ public final class VoxelRayShaderProgram {
                         float vSumW = 1.15;
                         float shdFrac = (shadow < 0.5) ? 1.0 : 0.0;
                         float validN = 1.0;
+                        int vogelTaps = (u_EnableAdaptiveGrad == 1 && (gradPx <= 3.5 || linDist > 34.0)) ? 6 : 12;
                         for (int k = 0; k < 12; k++) {
+                            if (k >= vogelTaps) break;
                             vec2 guv = clamp(vUv + VOGEL_DISK[k] * radUv, vec2(0.001), vec2(0.999));
                             vec4 gm = texture(u_ShadowMask, guv);
                             float dd = centerMask.b - gm.b;

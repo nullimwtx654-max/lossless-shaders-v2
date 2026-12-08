@@ -428,6 +428,9 @@ public final class VoxelRayConfig {
         public final ModConfigSpec.IntValue shadowGradientFarPixels;
         public final ModConfigSpec.BooleanValue enableSmallShadowSoften;
         public final ModConfigSpec.BooleanValue enableLightPriority;
+        public final ModConfigSpec.BooleanValue enableGrassLeakGuard;
+        public final ModConfigSpec.BooleanValue enableFullResDepth;
+        public final ModConfigSpec.BooleanValue enableAdaptiveShadowGradient;
 
         // Dynamic atmosphere & color tuning
         public final ModConfigSpec.DoubleValue shadowStrength;
@@ -595,6 +598,15 @@ public final class VoxelRayConfig {
             enableLightPriority = builder
                     .comment("Deterministic lighting priority rules to eliminate light/color z-fighting (Dynamic Lights still mix). ON by default.")
                     .define("enableLightPriority", true);
+            enableGrassLeakGuard = builder
+                    .comment("[EXPERIMENTAL] Rejects low-res background shadow taps behind thin foreground grass/foliage using full-res NDC depth.")
+                    .define("enableGrassLeakGuard", false);
+            enableFullResDepth = builder
+                    .comment("Uses full-resolution depth in composite for smooth ground fog and crisp distant leaves/grass. Turn OFF for max mobile FPS.")
+                    .define("enableFullResDepth", true);
+            enableAdaptiveShadowGradient = builder
+                    .comment("[EXPERIMENTAL] Cuts Vogel shadow-gradient taps from 12 to 6 at mid/far distances for extra GPU performance.")
+                    .define("enableAdaptiveShadowGradient", false);
             builder.pop();
 
             builder.push("color_tuning");

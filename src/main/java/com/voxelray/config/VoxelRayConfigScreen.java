@@ -34,7 +34,7 @@ public final class VoxelRayConfigScreen extends Screen {
     private String lastTappedDesc = null;
 
     public VoxelRayConfigScreen(Screen parent) {
-        super(Component.literal("Lossless Shaders v2"));
+        super(Component.literal("Lossless Shaders v2.1.5"));
         this.parent = parent;
     }
 
@@ -788,6 +788,37 @@ public final class VoxelRayConfigScreen extends Screen {
                         this.rebuildWidgets();
                     }).bounds(rightX, y, colW, btnH).build(),
                     "Locks a second camera where you were looking and draws live 3D primary & shadow rays.");
+            y += step;
+
+            addDescribed(CycleButton.onOffBuilder(VoxelRayConfig.CLIENT.enableFullResDepth.get())
+                    .create(leftX, y, colW, btnH,
+                            Component.literal("HQ Fog Depth"),
+                            (btn, val) -> {
+                                VoxelRayConfig.CLIENT.enableFullResDepth.set(val);
+                                markCustomGraphics();
+                                lastTappedDesc = val ? "Full-res depth ON: smooth ground fog & crisp far leaves." : "Full-res depth OFF: skips extra FBO blit for max FPS.";
+                            }),
+                    "Full-resolution depth for smooth ground fog & far leaves (turn OFF for extra mobile FPS).");
+            addDescribed(CycleButton.onOffBuilder(VoxelRayConfig.CLIENT.enableGrassLeakGuard.get())
+                    .create(rightX, y, colW, btnH,
+                            Component.literal("Grass Anti-Leak"),
+                            (btn, val) -> {
+                                VoxelRayConfig.CLIENT.enableGrassLeakGuard.set(val);
+                                markCustomGraphics();
+                                lastTappedDesc = "[Experimental] Blocks behind-grass shadows from leaking onto thin grass blades.";
+                            }),
+                    "[Experimental] Rejects background shadow taps behind thin grass blades (requires HQ Fog Depth ON).");
+            y += step;
+
+            addDescribed(CycleButton.onOffBuilder(VoxelRayConfig.CLIENT.enableAdaptiveShadowGradient.get())
+                    .create(leftX, y, colW * 2 + gap, btnH,
+                            Component.literal("Adaptive Grad"),
+                            (btn, val) -> {
+                                VoxelRayConfig.CLIENT.enableAdaptiveShadowGradient.set(val);
+                                markCustomGraphics();
+                                lastTappedDesc = "[Experimental] Drops Vogel shadow gradient from 12 to 6 taps at mid/far range.";
+                            }),
+                    "[Experimental] Reduces shadow-gradient blur taps from 12 to 6 beyond 34 blocks for extra GPU FPS.");
         }
 
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, btn -> onClose())
@@ -825,7 +856,7 @@ public final class VoxelRayConfigScreen extends Screen {
 
         super.render(graphics, mouseX, mouseY, partialTick);
 
-        graphics.drawCenteredString(this.font, "\u00A7b\u00A7lLossless Shaders \u00A77v2", centerX, 12, 0xFFFFFF);
+        graphics.drawCenteredString(this.font, "\u00A7b\u00A7lLossless Shaders \u00A77v2.1.5", centerX, 12, 0xFFFFFF);
 
         String activeDesc = null;
         for (Map.Entry<AbstractWidget, String> entry : descriptions.entrySet()) {

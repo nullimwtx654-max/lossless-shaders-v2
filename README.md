@@ -22,17 +22,29 @@ Test builds of Lossless Shaders: standalone native 1/9th-resolution, 64-tree ray
 
 This repo is the **test** line — the newest, least-tested work. For stable use `LosslessShaders-neoforge`; for the beta line use `LosslessShaders-neoforge-beta`.
 
-Current test version: **2.0.5** — Foliage surface fix.
+Current test version: **2.1.5** — Full-res depth toggle, grass anti-leak, adaptive Vogel, INV_PROJ_VIEW_BUF reuse.
 
-## What's new in 2.0.5
+## What's new in 2.1.5
 
-- **VoxelRayShaderProgram**: Added `isFoliageBlock` check for surface mask — foliage blocks (leaves, grass, flowers, vines) now use 0.73 surface factor instead of 1.0 (was treated as solid), improving shadow gradient on transparent foliage
+- **VoxelRayRenderer**: Replaced `MemoryStack` matrix uploads with single reusable `INV_PROJ_VIEW_BUF` (ByteBuffer) — eliminates per-frame heap allocation for `u_InvProjView`
+- **VoxelRayShaderProgram**: 
+  - New `u_EnableFullResDepth` uniform — when OFF, skips full-res depth FBO blit and uses `centerMask.b` for depth; ~30–50% less per-pixel matrix math on sky/hand pixels
+  - New `u_EnableGrassLeakGuard` (EXPERIMENTAL) — rejects low-res background shadow taps behind thin foreground grass/foliage using full-res NDC depth
+  - New `u_EnableAdaptiveGrad` (EXPERIMENTAL) — cuts Vogel shadow-gradient taps from 12 to 6 at mid/far distances (gradPx ≤ 3.5 or linDist > 34m)
+  - Optimized `linDist` calculation: skips `u_InvProjView` multiply on sky/hand; falls back to NDC Z formula when full-res depth OFF
+  - Cloud detection uses `centerMask.g` thresholds instead of raw depth when full-res depth OFF
+  - Bilateral filter: `needBilat` gating (day factor, contact AO, dynamic lights); `guardOn` + `fgMiss` logic for grass leak rejection
+- **VoxelRayConfig**: Three new options — `enableFullResDepth` (default true), `enableGrassLeakGuard` (default false), `enableAdaptiveShadowGradient` (default false)
+- **VoxelRayConfigScreen**: Updated title to v2.1.5; added UI toggles for all three new options
+- **build.gradle**: `archivesName` changed to `lossless-shaders-neoforge-${minecraft_version}`
+- **settings.gradle**: `rootProject.name` changed to `lossless-shaders`
+- **gradle.properties**: `mod_version=2.1.5`
 
 ## Install
 
 1. Install **NeoForge 21.1.248** for Minecraft **1.21.1**.
 2. (Optional but recommended) Install **Sodium** for 1.21.1.
-3. Put the **Lossless Shaders 2.0.5** JAR in your `mods` folder.
+3. Put the **Lossless Shaders 2.1.5** JAR in your `mods` folder.
 4. Launch and tune in **Options → Lossless Shaders**.
 
 ## Build from source
@@ -52,6 +64,21 @@ MIT.
 ---
 
 # Changelog
+
+## v2.1.5 (2025-12-08) — "Full-Res Depth Toggle / Grass Anti-Leak / Adaptive Vogel"
+- **VoxelRayRenderer**: Replaced `MemoryStack` matrix uploads with single reusable `INV_PROJ_VIEW_BUF` (ByteBuffer) — eliminates per-frame heap allocation for `u_InvProjView`
+- **VoxelRayShaderProgram**: 
+  - New `u_EnableFullResDepth` uniform — when OFF, skips full-res depth FBO blit and uses `centerMask.b` for depth; ~30–50% less per-pixel matrix math on sky/hand pixels
+  - New `u_EnableGrassLeakGuard` (EXPERIMENTAL) — rejects low-res background shadow taps behind thin foreground grass/foliage using full-res NDC depth
+  - New `u_EnableAdaptiveGrad` (EXPERIMENTAL) — cuts Vogel shadow-gradient taps from 12 to 6 at mid/far distances (gradPx ≤ 3.5 or linDist > 34m)
+  - Optimized `linDist` calculation: skips `u_InvProjView` multiply on sky/hand; falls back to NDC Z formula when full-res depth OFF
+  - Cloud detection uses `centerMask.g` thresholds instead of raw depth when full-res depth OFF
+  - Bilateral filter: `needBilat` gating (day factor, contact AO, dynamic lights); `guardOn` + `fgMiss` logic for grass leak rejection
+- **VoxelRayConfig**: Three new options — `enableFullResDepth` (default true), `enableGrassLeakGuard` (default false), `enableAdaptiveShadowGradient` (default false)
+- **VoxelRayConfigScreen**: Updated title to v2.1.5; added UI toggles for all three new options
+- **build.gradle**: `archivesName` changed to `lossless-shaders-neoforge-${minecraft_version}`
+- **settings.gradle**: `rootProject.name` changed to `lossless-shaders`
+- **gradle.properties**: `mod_version=2.1.5`
 
 ## v2.0.5 (2025-12-08) — "Foliage Surface Fix"
 - **VoxelRayShaderProgram**: Added `isFoliageBlock` check — foliage (leaves, grass, flowers, vines) uses surface factor 0.73 instead of 1.0, improving shadow gradient on transparent foliage

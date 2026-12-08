@@ -62,6 +62,8 @@ import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryStack;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -100,6 +102,7 @@ public final class VoxelRayRenderer {
     private static int frameParity = 0;
     private static final java.util.HashMap<Integer, java.util.HashMap<String, Integer>> UNIFORM_CACHE = new java.util.HashMap<>();
     private static final int[] PREV_VIEWPORT = new int[4];
+    private static final FloatBuffer INV_PROJ_VIEW_BUF = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder()).asFloatBuffer();
     private static final Matrix4f SCRATCH_PROJ_VIEW = new Matrix4f();
     private static final Matrix4f SCRATCH_INV_PROJ_VIEW = new Matrix4f();
     private static final Vector4f SCRATCH_SUN_CLIP = new Vector4f();
@@ -573,6 +576,9 @@ public final class VoxelRayRenderer {
 
         Matrix4f projView = SCRATCH_PROJ_VIEW.set(event.getProjectionMatrix()).mul(event.getModelViewMatrix());
         Matrix4f invProjView = SCRATCH_INV_PROJ_VIEW.set(projView).invert();
+        INV_PROJ_VIEW_BUF.clear();
+        invProjView.get(INV_PROJ_VIEW_BUF);
+        INV_PROJ_VIEW_BUF.rewind();
 
         if (pendingRayLockCapture) {
             lockedCamPos = camPos;
@@ -625,11 +631,7 @@ public final class VoxelRayRenderer {
                     SUB_VOXEL_BUILDER.getMinX(), SUB_VOXEL_BUILDER.getMinY(), SUB_VOXEL_BUILDER.getMinZ());
         }
 
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            FloatBuffer matBuf = stack.mallocFloat(16);
-            invProjView.get(matBuf);
-            GL20.glUniformMatrix4fv(uLoc(rayProg, "u_InvProjView"), false, matBuf);
-        }
+        GL20.glUniformMatrix4fv(uLoc(rayProg, "u_InvProjView"), false, INV_PROJ_VIEW_BUF);
 
         GL20.glUniform3f(uLoc(rayProg, "u_CameraPos"),
                 (float) camPos.x, (float) camPos.y, (float) camPos.z);
@@ -758,11 +760,7 @@ public final class VoxelRayRenderer {
             GL13.glActiveTexture(GL13.GL_TEXTURE2);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, dlListTexId);
             GL20.glUniform1i(uLoc(dlProg, "u_DynLightListTex"), 2);
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                FloatBuffer matBuf = stack.mallocFloat(16);
-                invProjView.get(matBuf);
-                GL20.glUniformMatrix4fv(uLoc(dlProg, "u_InvProjView"), false, matBuf);
-            }
+            GL20.glUniformMatrix4fv(uLoc(dlProg, "u_InvProjView"), false, INV_PROJ_VIEW_BUF);
             GL20.glUniform3f(uLoc(dlProg, "u_CameraPos"),
                     (float) camPos.x, (float) camPos.y, (float) camPos.z);
             GL20.glUniform3i(uLoc(dlProg, "u_GridMinBlock"),
@@ -791,11 +789,7 @@ public final class VoxelRayRenderer {
             GL20.glUniform1i(uLoc(csProg, "u_ColoredGlassGrid"), 2);
             GL20.glUniform3i(uLoc(csProg, "u_ColoredMin"),
                     COLORED_GLASS_BUILDER.getMinX(), COLORED_GLASS_BUILDER.getMinY(), COLORED_GLASS_BUILDER.getMinZ());
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                FloatBuffer matBuf = stack.mallocFloat(16);
-                invProjView.get(matBuf);
-                GL20.glUniformMatrix4fv(uLoc(csProg, "u_InvProjView"), false, matBuf);
-            }
+            GL20.glUniformMatrix4fv(uLoc(csProg, "u_InvProjView"), false, INV_PROJ_VIEW_BUF);
             GL20.glUniform3f(uLoc(csProg, "u_CameraPos"),
                     (float) camPos.x, (float) camPos.y, (float) camPos.z);
             GL20.glUniform3f(uLoc(csProg, "u_SunDir"), sunDirX, sunDirY, sunDirZ);
@@ -826,11 +820,7 @@ public final class VoxelRayRenderer {
                     WATER_REFLECT_BUILDER.getSizeXZ());
             GL20.glUniform1i(uLoc(wrProg, "u_WaterMaxSolidY"),
                     WATER_REFLECT_BUILDER.getMaxSolidY());
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                FloatBuffer matBuf = stack.mallocFloat(16);
-                invProjView.get(matBuf);
-                GL20.glUniformMatrix4fv(uLoc(wrProg, "u_InvProjView"), false, matBuf);
-            }
+            GL20.glUniformMatrix4fv(uLoc(wrProg, "u_InvProjView"), false, INV_PROJ_VIEW_BUF);
             GL20.glUniform3f(uLoc(wrProg, "u_CameraPos"),
                     (float) camPos.x, (float) camPos.y, (float) camPos.z);
             GL20.glUniform3f(uLoc(wrProg, "u_SunDir"), sunDirX, sunDirY, sunDirZ);
@@ -885,11 +875,7 @@ public final class VoxelRayRenderer {
                     WATER_REFLECT_BUILDER.getMinX(), WATER_REFLECT_BUILDER.getMinY(), WATER_REFLECT_BUILDER.getMinZ());
             GL20.glUniform1i(uLoc(mrProg, "u_WaterGridSize"),
                     WATER_REFLECT_BUILDER.getSizeXZ());
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                FloatBuffer matBuf = stack.mallocFloat(16);
-                invProjView.get(matBuf);
-                GL20.glUniformMatrix4fv(uLoc(mrProg, "u_InvProjView"), false, matBuf);
-            }
+            GL20.glUniformMatrix4fv(uLoc(mrProg, "u_InvProjView"), false, INV_PROJ_VIEW_BUF);
             GL20.glUniform3f(uLoc(mrProg, "u_CameraPos"),
                     (float) camPos.x, (float) camPos.y, (float) camPos.z);
             GL20.glUniform3f(uLoc(mrProg, "u_SunDir"), sunDirX, sunDirY, sunDirZ);
@@ -919,8 +905,13 @@ public final class VoxelRayRenderer {
         float targetAdapt = (level.getBrightness(LightLayer.SKY, camera.getBlockPosition()) >= 2) ? 1.0f : 0.0f;
         smoothedSkyAdapt += (targetAdapt - smoothedSkyAdapt) * 0.08f;
 
-        // 3. Composite + Dynamic Atmosphere + Fancy Shader Effects into compositeOutFbo (allows feedback-free full-res u_SceneDepth)
-        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, SHADERS.getCompositeOutFbo());
+        // 3. Composite + Dynamic Atmosphere + Fancy Shader Effects
+        boolean fullResDepth = VoxelRayConfig.CLIENT.enableFullResDepth.get();
+        if (fullResDepth) {
+            GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, SHADERS.getCompositeOutFbo());
+        } else {
+            mainTarget.bindWrite(true);
+        }
         GL11.glViewport(0, 0, width, height);
 
         int compProg = SHADERS.getCompositeProgram();
@@ -934,9 +925,12 @@ public final class VoxelRayRenderer {
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, SHADERS.getShadowTex());
         GL20.glUniform1i(uLoc(compProg, "u_ShadowMask"), 1);
 
-        GL13.glActiveTexture(GL13.GL_TEXTURE2);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, mainTarget.getDepthTextureId());
-        GL20.glUniform1i(uLoc(compProg, "u_SceneDepth"), 2);
+        GL20.glUniform1i(uLoc(compProg, "u_EnableFullResDepth"), fullResDepth ? 1 : 0);
+        if (fullResDepth) {
+            GL13.glActiveTexture(GL13.GL_TEXTURE2);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, mainTarget.getDepthTextureId());
+            GL20.glUniform1i(uLoc(compProg, "u_SceneDepth"), 2);
+        }
 
         GL20.glUniform1f(uLoc(compProg, "u_SkyAdapt"), smoothedSkyAdapt);
         GL20.glUniform1f(uLoc(compProg, "u_FogDistanceBlocks"),
@@ -986,6 +980,10 @@ public final class VoxelRayRenderer {
                 VoxelRayConfig.CLIENT.enableSmallShadowSoften.get() ? 1 : 0);
         GL20.glUniform1i(uLoc(compProg, "u_EnableLightPriority"),
                 VoxelRayConfig.CLIENT.enableLightPriority.get() ? 1 : 0);
+        GL20.glUniform1i(uLoc(compProg, "u_EnableGrassLeakGuard"),
+                VoxelRayConfig.CLIENT.enableGrassLeakGuard.get() ? 1 : 0);
+        GL20.glUniform1i(uLoc(compProg, "u_EnableAdaptiveGrad"),
+                VoxelRayConfig.CLIENT.enableAdaptiveShadowGradient.get() ? 1 : 0);
 
         GL20.glUniform1f(uLoc(compProg, "u_ShadowStrength"),
                 VoxelRayConfig.CLIENT.shadowStrength.get().floatValue());
@@ -1020,11 +1018,7 @@ public final class VoxelRayRenderer {
                 VoxelRayConfig.CLIENT.enableAtmoHaze.get() ? 1 : 0);
         GL20.glUniform1i(uLoc(compProg, "u_EnableVolumetricFog"),
                 VoxelRayConfig.CLIENT.enableVolumetricFog.get() ? 1 : 0);
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            FloatBuffer matBuf = stack.mallocFloat(16);
-            invProjView.get(matBuf);
-            GL20.glUniformMatrix4fv(uLoc(compProg, "u_InvProjView"), false, matBuf);
-        }
+        GL20.glUniformMatrix4fv(uLoc(compProg, "u_InvProjView"), false, INV_PROJ_VIEW_BUF);
         GL20.glUniform3f(uLoc(compProg, "u_CameraPos"),
                 (float) camPos.x, (float) camPos.y, (float) camPos.z);
         GL20.glUniform3f(uLoc(compProg, "u_SunDir"), sunDirX, sunDirY, sunDirZ);
@@ -1071,13 +1065,14 @@ public final class VoxelRayRenderer {
 
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
 
-        // Unbind full-res depth before blitting composite output back to mainTarget
-        GL13.glActiveTexture(GL13.GL_TEXTURE2);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
-        GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, SHADERS.getCompositeOutFbo());
-        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, mainTarget.frameBufferId);
-        GL30.glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
-        mainTarget.bindWrite(true);
+        if (fullResDepth) {
+            GL13.glActiveTexture(GL13.GL_TEXTURE2);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, SHADERS.getCompositeOutFbo());
+            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, mainTarget.frameBufferId);
+            GL30.glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
+            mainTarget.bindWrite(true);
+        }
 
         // 4. If /debug ray lock is active, draw live 3D ray beams from the locked 2nd camera!
         //    Cyan = primary camera-to-world rays | Yellow = lit sun rays | Red = blocked shadow rays
