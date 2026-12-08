@@ -591,7 +591,7 @@ public final class VoxelRayShaderProgram {
 
                 // r = shadow, g = surfaceType (1.0 = solid/ground-veg, 0.80 = through-glass, 0.65 = leaves, 0.35 = clouds, 0.0 = sky/hand)
                 shadowVal = mix(1.0, shadowVal, fogFade);
-                float baseSurf = seenThroughGlass ? 0.80 : (isSolidLeafSelf ? 0.65 : 1.0);
+                float baseSurf = seenThroughGlass ? 0.80 : (isSolidLeafSelf ? 0.65 : (isFoliageBlock ? 0.73 : 1.0));
                 float surfMask = baseSurf * step(0.02, fogFade);
                 float upMask = (u_DebugVoxelView == 1 || u_RayLockActive == 1) ? debugViz : ((isThinFoliage || seenThroughGlass) ? 0.0 : clamp(normal.y, 0.0, 1.0));
                 outShadow = vec4(shadowVal, surfMask, clamp(depth, 0.0, 1.0), upMask);

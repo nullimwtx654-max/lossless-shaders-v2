@@ -22,17 +22,17 @@ Test builds of Lossless Shaders: standalone native 1/9th-resolution, 64-tree ray
 
 This repo is the **test** line — the newest, least-tested work. For stable use `LosslessShaders-neoforge`; for the beta line use `LosslessShaders-neoforge-beta`.
 
-Current test version: **2.0.4** — Bilateral depth filtering, raw depth encoding, simplified Contact AO.
+Current test version: **2.0.5** — Foliage surface fix.
 
-## What's new in 2.0.4
+## What's new in 2.0.5
 
-- **VoxelRayShaderProgram**: Removes `encDist` — uses raw `clamp(depth)` for shadow encoding; bilateral-style filtering with strong weights (grid taps `exp(-|dd|*140)`, center tap `exp(-|dd|*220)`); removes grid-edge `gridFade` and relative-distance tracking; Contact AO simplified (no distance fade, uses `centerMask.g` thresholds); shadow gradient/soften use `centerMask.g` instead of `effSurf`; tail fade smoothstep 18→16
+- **VoxelRayShaderProgram**: Added `isFoliageBlock` check for surface mask — foliage blocks (leaves, grass, flowers, vines) now use 0.73 surface factor instead of 1.0 (was treated as solid), improving shadow gradient on transparent foliage
 
 ## Install
 
 1. Install **NeoForge 21.1.248** for Minecraft **1.21.1**.
 2. (Optional but recommended) Install **Sodium** for 1.21.1.
-3. Put the **Lossless Shaders 2.0.4** JAR in your `mods` folder.
+3. Put the **Lossless Shaders 2.0.5** JAR in your `mods` folder.
 4. Launch and tune in **Options → Lossless Shaders**.
 
 ## Build from source
@@ -52,6 +52,9 @@ MIT.
 ---
 
 # Changelog
+
+## v2.0.5 (2025-12-08) — "Foliage Surface Fix"
+- **VoxelRayShaderProgram**: Added `isFoliageBlock` check — foliage (leaves, grass, flowers, vines) uses surface factor 0.73 instead of 1.0, improving shadow gradient on transparent foliage
 
 ## v2.0.4 (2025-12-07) — "Bilateral Depth Filtering / Raw Depth"
 - **VoxelRayShaderProgram**: Removes `encDist` entirely — shadow encoding uses raw `clamp(depth, 0.0, 1.0)`; bilateral-style filtering with strong weights (grid taps `exp(-|dd|*140)`, center tap `exp(-|dd|*220)`); removes grid-edge `gridFade` and relative-distance tracking (`bestRelDd`); Contact AO simplified (no distance fade, thresholds use `centerMask.g` > 0.75/0.85); shadow gradient/soften use `centerMask.g` instead of `effSurf`; tail fade smoothstep 18→16
