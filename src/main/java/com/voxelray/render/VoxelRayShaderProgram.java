@@ -1775,6 +1775,9 @@ public final class VoxelRayShaderProgram {
             uniform float u_ShadowGradFarPx;
             uniform int u_EnableSmallShadowSoften;
             uniform int u_EnableLightPriority;
+            uniform int u_EnableGrassLeakGuard;
+            uniform int u_EnableFullResDepth;
+            uniform int u_EnableAdaptiveGrad;
 
             // Dynamic biome + weather + time-of-day atmosphere
             uniform float u_ShadowStrength;
